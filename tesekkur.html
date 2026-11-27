@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex" />
+<!-- v18 (2026-11-27): canlı rota — şoför uygulamada "Rotayı başlat" deyince alım / teslimat bekleyen müşteri "Ekibimiz yolda · önünüzde 3 durak var · tahmini varış 12:40 (yaklaşık 35 dk)" görür; dakikada bir tazelenir, durak tamamlandıkça güncellenir (track_route, supabase/takip-rota.sql). Başka müşterinin adı / adresi ve şoförün konumu gösterilmez. Rota yayında değilse eskisi gibi: araçtaki siparişte araç konumundan süre (track_vehicle). -->
+<!-- v16 (2026-11-25): güvenlik — geçersiz tarih artık ham basılmaz (firma / çalışan tarih alanına HTML yazıp sayfada betik çalıştırabiliyordu). SQL paketi: track_order tarihleri yalnız YYYY-AA-GG döndürür, site siparişinde addan < > ayıklanır, bildirim anahtarı hesap başına 5, sipariş fotoğrafı silme çalışır. -->
 <!-- v14 (2026-11-15): link = kimlik — müşteri bağlantısından hiçbir şey yazmadan sipariş verir: "Sipariş ver" her aşamadaki siparişte gün seçtirir (bekleyen alımı varsa WhatsApp'tan ekleme), talep uygulamada kendiliğinden siparişe döner (talep.oto); sipariş formu (siparis.html?s=KOD) bu telefonun daha önce açtığı bağlantılardan müşteriyi tanır ("Hoş geldiniz", site_known) — ad / telefon / adres sayfaya hiç gelmez. Kullanıcı: "müşteriye link gidiyor, tıkladığında bilgileri kayıtlı olsun; link üzerinden girmeyenler bilgi girsin". Alttan çıkan "Halınız hazır olunca haber verelim mi?" penceresi (takip bağlantısında, formda sipariş verince; "Şimdi değil" → 7 gün): önce bizim penceremiz, "Evet"e dokununca tarayıcının izin penceresi. v13 (2026-11-15): sayfa yalnız takip değil, işe yarar — üstte hızlı düğmeler (Sipariş ver · Ara · WhatsApp; "Sipariş ver" duruma göre "Tekrar yıkat" kartına, firmanın sipariş formuna ya da WhatsApp'a gider), takip sayfasında fiyat listesi (ilk kalemler + "Tüm fiyatlar"), teslimden sonra "Komşunuza önerin" (paylaş) ve halı bakım önerileri. Kullanıcı: "sipariş ver kısmı altta kalıyor, fark edilmiyor; üst satırlara". v12 (2026-11-14): firmalar karışmaz — müşterinin ad / telefon / adres / konumu bu telefonda FİRMA KODUNA GÖRE ayrı hatırlanır (v11'in ortak kaydı silinir); "Siparişlerim" başka firmanın siparişleri araya girse de 10 kimliğe kadar dener. Sayfa firmaların kendi alan adından da açılabilir (/takip/ yükleyici, store/tracking siteBase). v11 (2026-11-13): "Siparişlerim" — müşteri elindeki herhangi bir sipariş bağlantısından / siteden önceki siparişlerini görür (customer_orders; tutar, adres, telefon yok); ad, telefon, adres ve konum bu telefonda bütün firma siteleri için ortak hatırlanır ("Unut" ile silinir). v10 (2026-11-13): silinen / iptal edilen siparişin bağlantısı hata ya da "bekleniyor" demez → "Bu sipariş kapatıldı" + firmanın sipariş formu (order_gone). v9 (2026-11-13): firma sitesi — siparis.html?s=KOD ile müşteri (yeni ya da eski) kendi siparişini verir, fiyatları görür; takip sayfasından siteye bağlantı. Aynı sayfa üç dosya olarak yayınlanır (index / tesekkur / siparis — yalnız önizleme başlığı ve kapağı farklı; scripts/make-tracking-bundle.cjs). v8: "Tekrar yıkat" kartı. v7: müşteri yanıtı kartı + "Google'da yorum yaz" + havale/EFT hesabı. Uygulama bu işaretlerle sayfanın neyi desteklediğini anlar (store/order-replies, store/order-requests) -->
 <meta name="takip-yanit" content="1" />
 <meta name="takip-talep" content="1" />
@@ -96,6 +98,7 @@
   .stop.now .note { color: var(--ink); }
   .when { font-size: 13px; color: var(--sub); margin-top: 2px; }
   .stop.now .when { font-weight: 700; color: var(--ink); margin-top: 6px; }
+  .stop.now .when.live { color: #0f766e; }
   .here { display: inline-block; margin-left: 6px; vertical-align: 3px; font-family: var(--body); font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #fff; background: var(--c); padding: 2px 7px; border-radius: 6px; }
 
   .rows { border-top: 1px solid var(--line); margin-top: 8px; }
@@ -310,8 +313,11 @@
   var DAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
   function fmtDate(s) {
     if (!s) return "—";
+    // Tarih değilse HAM metni döndürmez (2026-11-25 güvenlik: bu değer innerHTML'e gidiyor; firma / çalışan tarih
+    // alanına HTML yazıp sayfada betik çalıştırabiliyordu). Sunucu da yalnız YYYY-AA-GG döndürür (track_order).
+    if (!/^\d{4}-\d{2}-\d{2}/.test(String(s))) return "—";
     var p = String(s).slice(0, 10).split("-");
-    if (p.length !== 3) return s;
+    if (p.length !== 3) return "—";
     var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
     return Number(p[2]) + " " + (MONTHS[Number(p[1]) - 1] || "") + (isNaN(d.getTime()) ? "" : " " + DAYS[d.getDay()]);
   }
@@ -405,8 +411,8 @@
         extra = '<div class="note">' + esc(LINES[s.key] || "") + '</div>';
         if (s.key === "Teslim alınacak" && data.alis_tarihi) extra += '<div class="when">Alış günü: ' + fmtDate(data.alis_tarihi) + '</div>';
         else if (!delivered && data.teslim_tarihi && i <= 3) extra += '<div class="when">Tahmini teslim: ' + fmtDate(data.teslim_tarihi) + '</div>';
-        // Araçtayken tahmini varış (loadEta doldurur; süre yoksa gizli kalır)
-        if (s.key === "Araçta") extra += '<div class="when" id="eta" hidden></div>';
+        // Rotadaki sıra / tahmini varış (v18 canlı rota; araçtayken rota yoksa araç süresi) — loadEta doldurur, yoksa gizli
+        if (LIVE_STAGES[s.key]) extra += '<div class="when" id="eta" hidden></div>';
       } else if (state === "todo" && s.key === "Teslim edilecek" && data.teslim_tarihi && idx === 0) {
         // Alımdan önce teslim tahmini buradadır; sonra şu anki durakta yazar (iki kez görünmesin)
         extra = '<div class="when">tahmini ' + fmtDate(data.teslim_tarihi) + '</div>';
@@ -454,7 +460,8 @@
     else renderRating(data.puan, data.yorum, wantsRating);
     // Linkten sipariş (v14: her aşamada; teslim edilmişte kart sayfada, diğerlerinde üstteki "Sipariş ver" açar)
     loadRequest(delivered);
-    if (data.durum === "Araçta") startEta(); else stopEta();
+    liveStatus = data.durum;
+    if (LIVE_STAGES[data.durum]) startEta(); else stopEta();
     // Teslim edilmiş siparişte "Halınız nerede?" sorusu anlamsız (2026-11-13 kullanıcı)
     if (data.durum === "Teslim edildi") {
       document.getElementById("htitle").textContent = "Teşekkür ederiz";
@@ -477,7 +484,38 @@
   // araçtan çıktıysa (teslim edildi) sayfa yeni durumla yeniden çizilir.
   var etaTimer = null;
   var etaReloadAt = 0;
+  // v18 canlı rota: alım ya da teslimat bekleyen sipariş rotadaysa sıra + tahmini saat (track_route; sunucu kalan dakikayı
+  // verir, saat bu telefonda eklenir). Rotada değilse araçtaki siparişte eski araç süresi. Rotadaydı ve artık değilse
+  // (durağı tamamlandı / rota bitti) sayfa yeni durumla yeniden çizilir.
+  var LIVE_STAGES = { "Teslim alınacak": 1, "Hazır": 1, "Teslim edilecek": 1, "Araçta": 1 };
+  var liveStatus = "";
+  var routeShown = false;
+  function hhmm(d) { return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+  function showRoute(r) {
+    var el = document.getElementById("eta");
+    if (!el) return;
+    var ahead = Math.max(0, Number(r.once) || 0);
+    var dk = typeof r.dk === "number" ? r.dk : null;
+    var text = ahead === 0 ? "Sıradaki durak sizsiniz" : "Ekibimiz yolda · önünüzde " + ahead + " durak var";
+    if (dk !== null && dk > 2) {
+      text += " · tahmini varış " + hhmm(new Date(Date.now() + dk * 60000)) + " (yaklaşık " + Math.max(5, Math.round(dk / 5) * 5) + " dk)";
+    } else if (dk !== null && ahead === 0) {
+      text += " · birazdan kapınızda";
+    }
+    el.textContent = text;
+    el.classList.add("live");
+    el.hidden = false;
+  }
   function loadEta() {
+    rpc("track_route", { order_id: orderId }).then(function (r) {
+      if (r && r.rota) { routeShown = true; showRoute(r); return; }
+      if (routeShown && Date.now() - etaReloadAt > 30000) { routeShown = false; etaReloadAt = Date.now(); stopEta(); load(3); return; }
+      var el = document.getElementById("eta");
+      if (el) el.classList.remove("live");
+      if (liveStatus === "Araçta") loadVehicle(); else if (el) el.hidden = true;
+    }).catch(function () { if (liveStatus === "Araçta") loadVehicle(); });
+  }
+  function loadVehicle() {
     rpc("track_vehicle", { order_id: orderId }).then(function (r) {
       // Araçtan çıktı: yeni durumla yeniden çiz (iki sorgu bir an çelişirse art arda yüklenmesin: en çok 30 sn'de bir)
       if (r && r.yolda === false && Date.now() - etaReloadAt > 30000) { etaReloadAt = Date.now(); stopEta(); load(3); return; }
