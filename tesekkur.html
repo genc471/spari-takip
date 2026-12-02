@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex" />
+<!-- v21 (2026-12-02): konuma göre süre — kullanıcı: "daha canlı olsun; araç adrese yaklaştıkça süre konuma göre düşsün". Rotayı başlatan telefon rota sürerken konumunu sunucuya bildirir (supabase/takip-rota.sql route_pos); track_route kalan süreyi aracın o anki konumundan hesaplar (araç → önünüzdeki duraklar → siz) ve önünüzdeki durağı sunucuda sayar (tamamlanan / geçilen durak telefon listeyi yeniden yazmadan düşer). Kartta: süre konumdan geliyorsa dakika 5'e yuvarlanmadan ve dar aralıkla yazılır, sayfa 30 sn'de bir tazelenir; sıradaki durak sizseniz "Araç yaklaşık 1,2 km uzakta" yazısı ve araç yaklaştıkça dolan yaklaşma çubuğu çıkar. Aracın konumu ve başka müşterinin adresi yine gösterilmez (sunucu yalnız dakika, durak sayısı ve — sıradaki sizseniz — uzaklığı verir). Konum yoksa kart v20'deki gibi çalışır. -->
+<!-- v20 (2026-11-28): canlı takip kartı — rota yayındayken sayfanın en üstünde ayrı kart: CANLI işareti, "Önünüzde 3 durak var", tahmini varış ARALIĞI ("16:45 – 17:15"; önünüzdeki durak arttıkça geniş), rota çizgisi (araç → adressiz durak noktaları → evinizin simgesi; tamamlanan duraklar dolu, araç ilerler), sıra size gelince "Sıradaki durak sizsiniz!" ve ev simgesi turuncu. Kullanıcı: "canlı takip çok sade, 10 adresim varsa rota şeklinde çizgi gibi yapılsa". Araçtaki siparişte rota yoksa aynı kart araç süresiyle. SQL DEĞİŞMEDİ (track_route / track_vehicle aynı). Başka müşterinin adı / adresi ve şoförün konumu yine gösterilmez. -->
 <!-- v19 (2026-11-28): ödenecek tutar — firma Ayarlar'da "Takip sayfasında tutar"ı açtıysa teslimata çıkmış (Teslim edilecek / Araçta) ve ölçülmüş siparişte kartta "Ödenecek tutar: 1.250 TL" (kısmen ödenmişse altında toplam ve ödenen; tamamı ödenmişse "Ödendi ✓"). Kullanıcı: "sipariş dağıtıma çıktı, ücreti internet sitesinde görse olur mu". Sunucu (track_order tutar) ayar kapalıyken / başka aşamada hiç göndermez. -->
 <!-- v18 (2026-11-27): canlı rota — şoför uygulamada "Rotayı başlat" deyince alım / teslimat bekleyen müşteri "Ekibimiz yolda · önünüzde 3 durak var · tahmini varış 12:40 (yaklaşık 35 dk)" görür; dakikada bir tazelenir, durak tamamlandıkça güncellenir (track_route, supabase/takip-rota.sql). Başka müşterinin adı / adresi ve şoförün konumu gösterilmez. Rota yayında değilse eskisi gibi: araçtaki siparişte araç konumundan süre (track_vehicle). -->
 <!-- v16 (2026-11-25): güvenlik — geçersiz tarih artık ham basılmaz (firma / çalışan tarih alanına HTML yazıp sayfada betik çalıştırabiliyordu). SQL paketi: track_order tarihleri yalnız YYYY-AA-GG döndürür, site siparişinde addan < > ayıklanır, bildirim anahtarı hesap başına 5, sipariş fotoğrafı silme çalışır. -->
@@ -101,6 +103,49 @@
   .stop.now .when { font-weight: 700; color: var(--ink); margin-top: 6px; }
   .stop.now .when.live { color: #0f766e; }
   .here { display: inline-block; margin-left: 6px; vertical-align: 3px; font-family: var(--body); font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #fff; background: var(--c); padding: 2px 7px; border-radius: 6px; }
+
+  /* v20 canlı takip kartı (rota yayındayken en üstte): tahmini varış aralığı + rota çizgisi — araç → önünüzdeki duraklar
+     → siz. Duraklar adressiz noktadır (başka müşterinin adı / adresi yok); bu telefonun gördüğü tamamlananlar dolu. */
+  .lv-top { display: flex; align-items: center; gap: 8px; }
+  .lv-pill { display: inline-flex; align-items: center; gap: 6px; font: 800 11px/1 var(--body); letter-spacing: 1.3px; color: #b91c1c; background: #fee2e2; padding: 5px 9px 5px 8px; border-radius: 999px; }
+  .lv-pill i { width: 7px; height: 7px; border-radius: 50%; background: #dc2626; animation: lvblink 1.4s ease-in-out infinite; }
+  .lv-upd { margin-left: auto; font-size: 12px; color: var(--sub); }
+  .lv-title { font-family: var(--title); font-weight: 700; font-size: 24px; line-height: 1.15; margin: 10px 0 3px; color: var(--ink); }
+  .lv-title b { font-family: var(--num); font-size: 29px; color: var(--teal); }
+  .lv-sub { font-size: 14px; color: var(--sub); line-height: 1.4; margin: 0; }
+  .lv-eta { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; background: #eef6f4; border-radius: 14px; padding: 11px 14px 12px; margin: 14px 0 2px; }
+  .lv-eta .k { font-size: 11px; font-weight: 800; letter-spacing: 1.4px; color: var(--sub); }
+  .lv-eta .clock { font: 700 34px/1 var(--num); color: var(--ink); margin-top: 5px; white-space: nowrap; }
+  .lv-eta .mins { font: 700 14px/1.25 var(--body); color: var(--teal); text-align: right; white-space: nowrap; padding-bottom: 2px; }
+  .lv-eta.soon .clock { font-family: var(--title); font-size: 25px; color: var(--teal); }
+  .trk { display: flex; align-items: center; margin: 20px 6px 0; padding-bottom: 24px; }
+  .trk .ts { flex: 1; min-width: 5px; height: 4px; border-radius: 2px; background: #d7e6e3; }
+  .trk .ts.done { background: var(--teal); }
+  .trk .ts.go { background: repeating-linear-gradient(90deg, #5fb3a8 0 7px, transparent 7px 12px); background-size: 12px 4px; animation: lvflow 0.8s linear infinite; }
+  .trk .tn { flex: none; position: relative; }
+  .trk .dot { width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 2.5px solid #8cc4bd; }
+  .trk .dot.done { background: var(--teal); border-color: var(--teal); }
+  .trk .more { font: 700 13px/1 var(--num); color: var(--sub); background: #eef4f3; border-radius: 999px; padding: 4px 7px; }
+  .trk .ic { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; }
+  .trk .ic svg { width: 22px; height: 22px; }
+  .trk .van { background: var(--teal); animation: lvping 1.8s ease-out infinite; }
+  .trk .home { background: var(--board); }
+  .trk .home.next { background: #d97706; animation: lvping2 1.6s ease-out infinite; }
+  .trk .tl { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 12px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+  .lv-near { margin: 12px 0 0; }
+  .lv-near .nl { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--ink); }
+  .lv-near .nl b { font-family: var(--num); font-size: 17px; color: #b45309; }
+  .lv-near .np { flex: none; font-size: 12px; font-weight: 800; letter-spacing: 0.6px; color: #b45309; }
+  .lv-near .nb { height: 8px; border-radius: 4px; background: #f3e8d6; margin-top: 7px; overflow: hidden; }
+  .lv-near .nb i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #f59e0b, #d97706); transition: width 0.9s ease; }
+  .lv-done { font-size: 13px; font-weight: 700; color: var(--teal); margin: 6px 0 0; }
+  .lv-note { font-size: 12.5px; color: var(--faint); margin: 10px 0 0; line-height: 1.4; }
+  @keyframes lvblink { 50% { opacity: 0.25; } }
+  @keyframes lvflow { to { background-position: 12px 0; } }
+  @keyframes lvping { 0% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.45); } 70%, 100% { box-shadow: 0 0 0 12px rgba(15, 118, 110, 0); } }
+  @keyframes lvping2 { 0% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.5); } 70%, 100% { box-shadow: 0 0 0 12px rgba(217, 119, 6, 0); } }
+  @media (max-width: 374px) { .lv-eta .clock { font-size: 29px; } .lv-title { font-size: 22px; } }
+  @media (prefers-reduced-motion: reduce) { .lv-pill i, .trk .ts.go, .trk .van, .trk .home.next { animation: none; } }
 
   .rows { border-top: 1px solid var(--line); margin-top: 8px; }
   .row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
@@ -251,6 +296,7 @@
   </header>
   <main class="wrap">
     <section class="card" id="gonecard" hidden aria-live="polite"></section>
+    <section class="card livecard" id="livecard" hidden></section>
     <section class="card" id="card" aria-live="polite">
       <div class="state"><div class="spinner"></div>Sorgulanıyor…</div>
     </section>
@@ -414,8 +460,7 @@
         extra = '<div class="note">' + esc(LINES[s.key] || "") + '</div>';
         if (s.key === "Teslim alınacak" && data.alis_tarihi) extra += '<div class="when">Alış günü: ' + fmtDate(data.alis_tarihi) + '</div>';
         else if (!delivered && data.teslim_tarihi && i <= 3) extra += '<div class="when">Tahmini teslim: ' + fmtDate(data.teslim_tarihi) + '</div>';
-        // Rotadaki sıra / tahmini varış (v18 canlı rota; araçtayken rota yoksa araç süresi) — loadEta doldurur, yoksa gizli
-        if (LIVE_STAGES[s.key]) extra += '<div class="when" id="eta" hidden></div>';
+        // Rotadaki sıra / tahmini varış artık burada tek satır değil, en üstteki canlı takip kartında (v20, renderLive)
       } else if (state === "todo" && s.key === "Teslim edilecek" && data.teslim_tarihi && idx === 0) {
         // Alımdan önce teslim tahmini buradadır; sonra şu anki durakta yazar (iki kez görünmesin)
         extra = '<div class="when">tahmini ' + fmtDate(data.teslim_tarihi) + '</div>';
@@ -506,46 +551,146 @@
   var liveStatus = "";
   var routeShown = false;
   function hhmm(d) { return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
-  function showRoute(r) {
-    var el = document.getElementById("eta");
-    if (!el) return;
-    var ahead = Math.max(0, Number(r.once) || 0);
-    var dk = typeof r.dk === "number" ? r.dk : null;
-    var text = ahead === 0 ? "Sıradaki durak sizsiniz" : "Ekibimiz yolda · önünüzde " + ahead + " durak var";
-    if (dk !== null && dk > 2) {
-      text += " · tahmini varış " + hhmm(new Date(Date.now() + dk * 60000)) + " (yaklaşık " + Math.max(5, Math.round(dk / 5) * 5) + " dk)";
-    } else if (dk !== null && ahead === 0) {
-      text += " · birazdan kapınızda";
+
+  // ── v20 canlı takip kartı (2026-11-28; kullanıcı: "canlı takip çok sade, 10 adresim varsa rota şeklinde çizgi gibi
+  // yapılsa") — tek satır yazı yerine en üstte kart: CANLI işareti, tahmini varış ARALIĞI (önünüzdeki durak arttıkça
+  // geniş: tek saat söz vermez), rota çizgisi (araç → önünüzdeki duraklar → siz). Duraklar adressiz noktadır: sunucu
+  // başka müşterinin adını / adresini / şoförün konumunu zaten göndermez (yalnız sıra + dakika).
+  var TRUCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
+  var HOUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  // Tamamlanan durak sayısı: sunucu bilmez (telefon yalnız açık durakları yazar) → bu telefon siparişin BUGÜN gördüğü en
+  // uzun sırayı hatırlar, aradaki fark tamamlanandır. Sayfa rota sürerken ilk açıldıysa 0'dan başlar; başka gün sıfırlanır.
+  function routeDone(ahead) {
+    var key = "halitakip.rota." + orderId, today = ymd(new Date()), max = ahead;
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || "null");
+      if (v && v.d === today && Number(v.m) > max) max = Number(v.m);
+      localStorage.setItem(key, JSON.stringify({ d: today, m: max }));
+    } catch (e) {}
+    return max - ahead;
+  }
+  // "16:45 – 17:15": tahminin iki yanı 5 + 3 × önünüzdeki durak dk (en çok 30), 5 dakikaya yuvarlanır, şimdiden önce
+  // başlamaz. Araç süresinde (durak bilinmiyor) ±10 dk. v21 tight: süre aracın konumundan hesaplandıysa aralık daha dar
+  // (3 + 2 × önünüzdeki durak, en çok 20): konum her güncellemede düzeltir, geniş pay gerekmez.
+  function etaRange(dk, ahead, now, tight) {
+    var step = 300000, t = now || Date.now();
+    var w = (ahead == null ? 10 : tight ? Math.min(20, 3 + 2 * ahead) : Math.min(30, 5 + 3 * ahead)) * 60000, mid = t + dk * 60000;
+    var a = Math.max(Math.ceil(t / step) * step, Math.floor((mid - w) / step) * step);
+    var b = Math.max(a + step, Math.ceil((mid + w) / step) * step);
+    return hhmm(new Date(a)) + " – " + hhmm(new Date(b));
+  }
+  // Rota çizgisi: tamamlananlar (en çok 3) · araç · önünüzdeki duraklar (8'den çoksa ilk 4 + "+N" + son 2) · siz
+  function trackHtml(done, ahead, next) {
+    var out = [], i, shown = [];
+    function seg(cls) { out.push('<span class="ts ' + cls + '"></span>'); }
+    for (i = 0; i < Math.min(done, 3); i++) { out.push('<span class="tn dot done"></span>'); seg("done"); }
+    out.push('<span class="tn ic van">' + TRUCK + '<i class="tl">Ekibimiz</i></span>');
+    if (ahead <= 8) { for (i = 0; i < ahead; i++) shown.push(""); }
+    else shown = ["", "", "", "", "+" + (ahead - 6), "", ""];
+    shown.forEach(function (x) {
+      seg("go");
+      out.push(x ? '<span class="tn more">' + esc(x) + '</span>' : '<span class="tn dot"></span>');
+    });
+    seg("go");
+    out.push('<span class="tn ic home' + (next ? " next" : "") + '">' + HOUSE + '<i class="tl">Siz</i></span>');
+    var label = next ? "Sıradaki durak sizsiniz" : ahead > 0 ? "Ekibimiz ile sizin aranızda " + ahead + " durak var" : "Ekibimiz size doğru yolda";
+    return '<div class="trk" role="img" aria-label="' + esc(label) + '">' + out.join("") + '</div>';
+  }
+  // v21 yaklaşma çubuğu: sıradaki durak bu müşteriyken aracın uzaklığı (km) azaldıkça dolar. Sunucu yalnız o anki
+  // uzaklığı verir; "nereden başladı" bu telefonda hatırlanır (bugün görülen en büyük uzaklık) → çubuk = katedilen pay.
+  // İlk bakışta (karşılaştıracak uzaklık yok) %8'den başlar; araç 150 m'den yakınsa dolu.
+  function nearPct(km) {
+    var key = "halitakip.yakin." + orderId, today = ymd(new Date()), max = km;
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || "null");
+      if (v && v.d === today && Number(v.m) > max) max = Number(v.m);
+      localStorage.setItem(key, JSON.stringify({ d: today, m: max }));
+    } catch (e) {}
+    return nearFill(km, max);
+  }
+  function nearFill(km, max) {
+    if (!(km > 0.15)) return 100;
+    if (!(max > km)) return 8;
+    return Math.max(8, Math.min(96, Math.round((1 - km / max) * 100)));
+  }
+  // "1,2 km" / "400 m" (1 km altı 100 m'ye yuvarlı; sunucu 0,1 km verir)
+  function kmText(km) {
+    return km < 1 ? Math.max(100, Math.round(km * 10) * 100) + " m" : String(Math.round(km * 10) / 10).replace(".", ",") + " km";
+  }
+  // "35 dk" / "1 sa 35 dk": 90 dakikadan uzun süre saatle yazılır ("yaklaşık 140 dk" okunmuyordu)
+  function minsText(m) {
+    return m > 90 ? Math.floor(m / 60) + " sa" + (m % 60 ? " " + (m % 60) + " dk" : "") : m + " dk";
+  }
+  // o = { ahead: önünüzdeki durak (null = araç süresi, durak bilinmiyor), dk: kalan dakika | null, alim: bool, upd: kaç dk önce,
+  //       konum: süre aracın konumundan mı (v21), km: sıradaki durak sizseniz aracın uzaklığı | null (v21) }
+  function renderLive(o) {
+    var box = document.getElementById("livecard");
+    if (!box) return;
+    var ahead = o.ahead, next = ahead === 0, konum = o.konum === true;
+    var done = ahead == null ? 0 : routeDone(ahead);
+    var title = ahead == null ? (o.alim ? "Ekibimiz size geliyor" : "Halılarınız yolda")
+      : next ? "Sıradaki durak sizsiniz!" : "Önünüzde <b>" + ahead + "</b> durak var";
+    var eta = "";
+    // Araç kapıda (sıradaki durak bu müşteri ve uzaklık 150 m'den az): saat aralığı yazılmaz. Sunucunun süresinde her
+    // ayağa 3 dk park payı var — yoksa kart aynı anda "Araç kapınıza geldi ✓" ve "yaklaşık 3 dk" derdi.
+    var atDoor = next && typeof o.km === "number" && o.km >= 0 && o.km <= 0.15;
+    if (o.dk != null && o.dk > 2 && !atDoor) {
+      // Konumdan gelen süre 5'e yuvarlanmaz (her güncellemede düşer); yayınlanan tahmin eskisi gibi 5'er dakikadır
+      var mins = konum ? Math.max(3, Math.round(o.dk)) : Math.max(5, Math.round(o.dk / 5) * 5);
+      eta = '<div class="lv-eta"><div><div class="k">TAHMİNİ VARIŞ</div><div class="clock">' + etaRange(o.dk, ahead, 0, konum) + '</div></div>' +
+        '<div class="mins">yaklaşık<br>' + minsText(mins) + '</div></div>';
+    } else if (next) {
+      eta = '<div class="lv-eta soon"><div><div class="k">TAHMİNİ VARIŞ</div><div class="clock">Birazdan kapınızda</div></div></div>';
     }
-    el.textContent = text;
-    el.classList.add("live");
-    el.hidden = false;
+    // Yaklaşma: yalnız sıradaki durak bu müşteriyken ve sunucu uzaklık verdiyse (aracın yeri gösterilmez, yalnız uzaklık)
+    var near = "";
+    if (next && typeof o.km === "number" && o.km >= 0) {
+      var pct = nearPct(o.km);
+      near = '<div class="lv-near" role="img" aria-label="Araç size yaklaşıyor"><div class="nl"><span>' +
+        (o.km <= 0.15 ? "Araç kapınıza geldi" : "Araç yaklaşık <b>" + kmText(o.km) + "</b> uzakta") + '</span><span class="np">' + (pct >= 100 ? "✓" : "yaklaşıyor") + '</span></div>' +
+        '<div class="nb"><i style="width:' + pct + '%"></i></div></div>';
+    }
+    var upd = o.upd == null ? "" : o.upd <= 0 ? "az önce güncellendi" : o.upd + " dk önce güncellendi";
+    box.innerHTML = '<div class="lv-top"><span class="lv-pill"><i></i>CANLI</span>' + (upd ? '<span class="lv-upd">' + upd + '</span>' : "") + '</div>' +
+      '<p class="lv-title">' + title + '</p>' +
+      '<p class="lv-sub">' + (o.alim ? "Ekibimiz halılarınızı almak için yolda." : "Ekibimiz halılarınızı getirmek için yolda.") + '</p>' +
+      eta + near + trackHtml(done, ahead || 0, next) +
+      (done > 0 ? '<p class="lv-done">✓ ' + done + " durak tamamlandı</p>" : "") +
+      '<p class="lv-note">' + (ahead == null ? "Süre aracın şu anki konumundan hesaplanır; yoldaki öbür teslimatlarla değişebilir."
+        : konum ? "Süre aracın şu anki konumundan hesaplanır ve kendiliğinden güncellenir. Aracın yeri ve diğer adresler gösterilmez."
+        : "Duraklar tamamlandıkça bu sayfa kendiliğinden güncellenir. Diğer adresler gösterilmez.") + "</p>";
+    box.hidden = false;
+  }
+  function hideLive() { var b = document.getElementById("livecard"); if (b) { b.hidden = true; b.innerHTML = ""; } }
+  function showRoute(r) {
+    renderLive({ ahead: Math.max(0, Math.floor(Number(r.once)) || 0), dk: typeof r.dk === "number" ? r.dk : null, alim: r.tur === "alim",
+      upd: typeof r.guncel_dk === "number" ? r.guncel_dk : null, konum: r.konum === true, km: typeof r.km === "number" ? r.km : null });
+  }
+  // v21: süre aracın konumundan geliyorsa sayfa 30 sn'de bir tazelenir (yoksa dakikada bir)
+  var etaEvery = 60000;
+  function setEtaPace(ms) {
+    if (ms === etaEvery) return;
+    etaEvery = ms;
+    if (etaTimer) { clearInterval(etaTimer); etaTimer = setInterval(loadEta, etaEvery); }
   }
   function loadEta() {
     rpc("track_route", { order_id: orderId }).then(function (r) {
+      setEtaPace(r && r.rota && r.konum === true ? 30000 : 60000);
       if (r && r.rota) { routeShown = true; showRoute(r); return; }
       if (routeShown && Date.now() - etaReloadAt > 30000) { routeShown = false; etaReloadAt = Date.now(); stopEta(); load(3); return; }
-      var el = document.getElementById("eta");
-      if (el) el.classList.remove("live");
-      if (liveStatus === "Araçta") loadVehicle(); else if (el) el.hidden = true;
+      if (liveStatus === "Araçta") loadVehicle(); else hideLive();
     }).catch(function () { if (liveStatus === "Araçta") loadVehicle(); });
   }
   function loadVehicle() {
     rpc("track_vehicle", { order_id: orderId }).then(function (r) {
       // Araçtan çıktı: yeni durumla yeniden çiz (iki sorgu bir an çelişirse art arda yüklenmesin: en çok 30 sn'de bir)
       if (r && r.yolda === false && Date.now() - etaReloadAt > 30000) { etaReloadAt = Date.now(); stopEta(); load(3); return; }
-      var el = document.getElementById("eta");
-      if (!el) return;
-      if (r && r.yolda && r.dakika) {
-        el.textContent = "Tahmini varış: yaklaşık " + r.dakika + " dakika";
-        el.hidden = false;
-      } else {
-        el.hidden = true;
-      }
+      if (r && r.yolda && Number(r.dakika) > 0) renderLive({ ahead: null, dk: Number(r.dakika), alim: false, upd: null });
+      else hideLive();
     }).catch(function () {});
   }
-  function startEta() { loadEta(); if (!etaTimer) etaTimer = setInterval(loadEta, 60000); }
-  function stopEta() { if (etaTimer) { clearInterval(etaTimer); etaTimer = null; } }
+  function startEta() { loadEta(); if (!etaTimer) etaTimer = setInterval(loadEta, etaEvery); }
+  function stopEta() { if (etaTimer) { clearInterval(etaTimer); etaTimer = null; } hideLive(); }
 
   // ── Müşteri yanıtı (v7) ──
   function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
