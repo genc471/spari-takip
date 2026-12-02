@@ -1,0 +1,24 @@
+﻿28 KASIM — TAKİP SAYFASI v20: CANLI TAKİP KARTI (önizlemede denendi)
+
+NE DEĞİŞTİ (yalnız sayfa — SQL YOK, uygulama güncellemesi YOK)
+- Rotayı başlattığınızda müşterinin takip bağlantısında, en üstte ayrı bir "CANLI" kart çıkar:
+      Önünüzde 3 durak var
+      TAHMİNİ VARIŞ  16:50 – 17:20   (yaklaşık 35 dk)
+      [araç] - o - o - o - [ev]   (rota çizgisi: araç → önündeki duraklar → müşterinin evi)
+- Durak tamamlandıkça (dakikada bir) araç ilerler, geçilen duraklar dolu nokta olur, "✓ 3 durak tamamlandı" yazar.
+- Sıra müşteriye gelince: "Sıradaki durak sizsiniz!" ve ev simgesi turuncu yanıp söner.
+- 10 durak gibi çok durakta çizgi sığsın diye: 4 nokta · "+4" · 2 nokta.
+- Saat tek değil ARALIK: önünde ne kadar durak varsa aralık o kadar geniş (söz verip geç kalmayalım diye).
+- Diğer müşterilerin adı / adresi ve aracın yeri GÖSTERİLMEZ — duraklar yalnız nokta.
+- Eskiden aşama listesinin içindeki tek satır yazı ("Ekibimiz yolda · önünüzde 3 durak var…") kalktı.
+- Karşılaştırma: bu klasördeki once-sonra.png
+
+YAPILACAK (tek adım)
+GitHub (genc471/spari-takip): bu klasördeki şu ÜÇ dosya → Add file → Upload files → sürükle → Commit:
+     index.html   tesekkur.html   siparis.html
+(once-sonra.png'yi ve bu notu GitHub'a yükleme. Supabase'te bir şey yapma: SQL v19 ile aynı.)
+
+DENEME
+- Uygulamada Rota → "Başlat". Rotadaki bir müşterinin takip bağlantısını telefonda aç → en üstte CANLI kart.
+- Bir durağı tamamla → 1 dakika içinde sayı azalmalı, araç bir nokta ilerlemeli.
+- Rotayı durdur → kart kalkmalı (sayfa eski hâline döner).
