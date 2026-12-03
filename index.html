@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex" />
+<!-- v22 (2026-12-03): hızlı açılış + "web sitemiz" — kullanıcı: "takip linki biraz geç açılıyor; müşteri sitemizi yalnız takip sayfasından ibaret sanıyor, ana sitemize de yönlendiren dikkat çekici simgeler ekleyelim". (1) Açılış: sunucu sorguları sayfa inmeyi / yazı tipini BEKLEMEDEN başlar — sayfanın başındaki küçük betik (ya da firmanın sitesindeki /takip/ yükleyicisi) siparişi (track_order) ve firmanın sitesini (site_link) aynı anda sorar, sayfa hazır cevabı kullanır (window.TAKIP_PRE); yazı tipi artık çizimi bekletmez (önce telefonun yazı tipiyle çizilir). Ölçüm (zayıf 4G benzetimi, firma sitesinden): sipariş bilgisi 2,1 sn yerine ~1,1 sn'de. (2) Firmanın kendi sitesinde açıldıysa (yükleyici → window.TAKIP_SITE.home; ileride sunucudan firma_site): üstte "Web sitemiz · alanadi.com" düğmesi, logo / firma adı ana sayfaya gider, ortada "Web sitemize de göz atın" kartı (yükleyicinin verdiği simgeli bölüm bağlantıları: baglantilar), altta site adresi. Bağlantılar yalnız https ve yalnız o sitenin kendi adresi olabilir. (3) Başlıkta "Merhaba Ayşe": müşterinin YALNIZ ilk adı (kullanıcı onayı; soyadı / adres / telefon yazılmaz — bağlantıyı bilen herkes açabilir). SQL: track_order 'ad' (takip-yanit.sql) + çok araçlı canlı rota (takip-rota.sql route_publish, web-bildirim.sql push_route) — sayfanın kendisi bunlara bağlı değil. -->
 <!-- v21 (2026-12-02): konuma göre süre — kullanıcı: "daha canlı olsun; araç adrese yaklaştıkça süre konuma göre düşsün". Rotayı başlatan telefon rota sürerken konumunu sunucuya bildirir (supabase/takip-rota.sql route_pos); track_route kalan süreyi aracın o anki konumundan hesaplar (araç → önünüzdeki duraklar → siz) ve önünüzdeki durağı sunucuda sayar (tamamlanan / geçilen durak telefon listeyi yeniden yazmadan düşer). Kartta: süre konumdan geliyorsa dakika 5'e yuvarlanmadan ve dar aralıkla yazılır, sayfa 30 sn'de bir tazelenir; sıradaki durak sizseniz "Araç yaklaşık 1,2 km uzakta" yazısı ve araç yaklaştıkça dolan yaklaşma çubuğu çıkar. Aracın konumu ve başka müşterinin adresi yine gösterilmez (sunucu yalnız dakika, durak sayısı ve — sıradaki sizseniz — uzaklığı verir). Konum yoksa kart v20'deki gibi çalışır. -->
 <!-- v20 (2026-11-28): canlı takip kartı — rota yayındayken sayfanın en üstünde ayrı kart: CANLI işareti, "Önünüzde 3 durak var", tahmini varış ARALIĞI ("16:45 – 17:15"; önünüzdeki durak arttıkça geniş), rota çizgisi (araç → adressiz durak noktaları → evinizin simgesi; tamamlanan duraklar dolu, araç ilerler), sıra size gelince "Sıradaki durak sizsiniz!" ve ev simgesi turuncu. Kullanıcı: "canlı takip çok sade, 10 adresim varsa rota şeklinde çizgi gibi yapılsa". Araçtaki siparişte rota yoksa aynı kart araç süresiyle. SQL DEĞİŞMEDİ (track_route / track_vehicle aynı). Başka müşterinin adı / adresi ve şoförün konumu yine gösterilmez. -->
 <!-- v19 (2026-11-28): ödenecek tutar — firma Ayarlar'da "Takip sayfasında tutar"ı açtıysa teslimata çıkmış (Teslim edilecek / Araçta) ve ölçülmüş siparişte kartta "Ödenecek tutar: 1.250 TL" (kısmen ödenmişse altında toplam ve ödenen; tamamı ödenmişse "Ödendi ✓"). Kullanıcı: "sipariş dağıtıma çıktı, ücreti internet sitesinde görse olur mu". Sunucu (track_order tutar) ayar kapalıyken / başka aşamada hiç göndermez. -->
@@ -27,9 +28,44 @@
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
 <title>Halınız Nerede? · Sipariş Takip</title>
+<script>
+  // v22 ERKEN SORGU (2026-12-03, kullanıcı: "takip linki biraz geç açılıyor"). Sunucu uzakta: her sorgu yaklaşık yarım
+  // saniye sürer (işlem 12 ms, gerisi yol). Eskiden sipariş sorgusu ancak sayfanın tamamı inip yazı tipi geldikten
+  // SONRA gidiyordu; şimdi sayfanın ilk baytlarıyla birlikte gider, cevap çoğu kez sayfa çizilirken hazırdır. Firmanın
+  // sitesindeki /takip/ yükleyicisi aynı sorguları daha da önce başlatmışsa (window.TAKIP_PRE, aynı sipariş) yeniden
+  // sorulmaz. Biçim: { id, order, link, route, info } — her biri { ok, v } (info'da ayrıca kod) veren söz; sayfa aşağıda
+  // preTake ile bir kez kullanır, söz yoksa / hata verdiyse kendisi sorar (eski davranış). route: canlı rota kartı
+  // (track_route) — eskiden sipariş cevabından SONRA soruluyordu, kart sayfadan yarım saniye geç çıkıyordu.
+  var SUPABASE_URL = "https://hxldnojokckqgxecyxhc.supabase.co";
+  var SUPABASE_ANON_KEY = "sb_publishable_ZTqkY2ZJPKqtJo5eNycwAA_owbOKT52";
+  (function () {
+    try {
+      var id = new URLSearchParams(window.location.search).get("id");
+      var had = window.TAKIP_PRE;
+      if (!id || (had && typeof had === "object" && had.id === id)) return;
+      var post = function (name, body) {
+        return fetch(SUPABASE_URL + "/rest/v1/rpc/" + name, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY },
+          body: JSON.stringify(body)
+        }).then(function (r) { return r.json(); }).then(function (v) { return { ok: true, v: v }; }, function () { return { ok: false }; });
+      };
+      var pre = { id: id, order: post("track_order", { order_id: id }), link: post("site_link", { p_order: id }), route: post("track_route", { order_id: id }) };
+      // Fiyat listesi açıksa (site_link.fiyat) firmanın bilgisi de sıra beklemeden istenir
+      pre.info = pre.link.then(function (r) {
+        var kod = r && r.ok && r.v && r.v.kod && r.v.fiyat ? String(r.v.kod) : "";
+        return kod ? post("site_info", { p_code: kod }).then(function (x) { x.kod = kod; return x; }) : { ok: false };
+      });
+      window.TAKIP_PRE = pre;
+    } catch (e) {}
+  })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" />
+<!-- Yazı tipi çizimi BEKLETMEZ (v22): düz "stylesheet" bağlantısı gelene dek sayfa boş kalıyor, alttaki betik de
+     çalışmıyordu. Önce telefonun yazı tipiyle çizilir, yazı tipi gelince yerine oturur (display=swap). -->
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" /></noscript>
 <style>
   /* "Hat ve Durak": siparişin yolculuğu dikey bir hat, her aşama kendi renginde bir durak (uygulamayla aynı dil) */
   :root {
@@ -58,6 +94,8 @@
   .logo .ini { font-family: var(--title); font-size: 28px; font-weight: 700; color: var(--teal); }
   .brand { font-size: 12.5px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; opacity: 0.85; }
   .title { font-family: var(--title); font-weight: 700; font-size: 30px; line-height: 1.1; margin: 6px 0 0; text-wrap: balance; }
+  /* v22: "Merhaba Ayşe" — yalnız ilk ad (sunucu soyadı / adres / telefon göndermez) */
+  .hello { margin: 10px 0 0; font: 600 17px/1.3 var(--body); opacity: 0.92; overflow-wrap: anywhere; }
 
   .wrap { max-width: 480px; margin: -30px auto 0; padding: 0 max(14px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); }
   .card { background: var(--card); border-radius: 18px; border: 1px solid var(--line); padding: 18px; box-shadow: 0 8px 24px rgba(16, 32, 38, 0.07); margin-bottom: 12px; }
@@ -251,6 +289,42 @@
   .qb.main { flex: 1.45; background: #fff; border-color: #fff; color: var(--teal); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); }
   .qb:focus-visible { outline: 3px solid #99f6e4; outline-offset: 2px; }
   @media (max-width: 374px) { .qb { font-size: 14px; gap: 5px; padding: 0 6px; } .qb svg { width: 15px; height: 15px; } }
+  /* v22 "Web sitemiz" (2026-12-03, kullanıcı: "müşteri sitemizi yalnız takip sayfasından ibaret sanıyor; ana sitemize
+     yönlendiren dikkat çekici simgeler"): firmanın kendi sitesinde açılan sayfa o sitenin bir parçası gibi durur —
+     üstte site düğmesi, ortada simgeli bölüm kartı, altta site adresi. Yalnız firmanın sitesi biliniyorsa çizilir. */
+  .sitepill { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 452px; min-height: 46px; margin: 10px auto 0; padding: 0 14px;
+    border-radius: 14px; border: 1.5px solid rgba(255, 255, 255, 0.38); background: rgba(255, 255, 255, 0.1); color: #fff; text-decoration: none;
+    font: 600 14.5px var(--body); -webkit-tap-highlight-color: transparent; }
+  .sitepill svg { width: 19px; height: 19px; flex: none; }
+  .sitepill .sl { flex: none; }
+  .sitepill .sd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+  .sitepill .sgo { flex: none; font: 700 21px/1 var(--body); margin-top: -2px; }
+  .sitepill:focus-visible { outline: 3px solid #99f6e4; outline-offset: 2px; }
+  /* Dar telefonda alan adı kesilmesin: yazı biraz küçülür, ok işareti kalkar */
+  @media (max-width: 374px) { .sitepill { font-size: 13.5px; gap: 6px; padding: 0 10px; } .sitepill .sgo { display: none; } }
+  .logo.go, .brand.go { cursor: pointer; }
+  .homecard { background: linear-gradient(150deg, #ffffff 50%, #e8f6f3); }
+  .hhead { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+  .hhead .hic { flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--teal); color: #fff; display: flex; align-items: center; justify-content: center; }
+  .hhead .hic svg { width: 25px; height: 25px; }
+  .hhead .ht { flex: 1; min-width: 0; }
+  .hhead .ht b { display: block; font: 700 19px/1.2 var(--title); text-wrap: balance; }
+  .hhead .ht small { display: block; font-size: 13.5px; color: var(--teal); font-weight: 700; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hhead .go { flex: none; color: var(--teal); font: 700 26px/1 var(--body); }
+  .hgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  /* Uygulama kısayolu gibi: simge üstte renkli kutuda, yazı altta ortalı (yazı kutunun bütün genişliğini kullanır —
+     yan yana dizilişte dar telefonda "Hizmetlerimiz" kelimenin ortasından bölünüyordu) */
+  .htile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 88px; padding: 12px 8px;
+    border-radius: 14px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); text-decoration: none; text-align: center;
+    font: 700 14.5px/1.25 var(--body); -webkit-tap-highlight-color: transparent; }
+  .htile .hti { width: 40px; height: 40px; border-radius: 12px; background: #e6f4f2; color: var(--teal); display: flex; align-items: center; justify-content: center; }
+  .htile svg { width: 22px; height: 22px; }
+  .htile .htl { max-width: 100%; overflow-wrap: break-word; }
+  .hgrid .htile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .htile:focus-visible, .hhead:focus-visible { outline: 3px solid #99f6e4; outline-offset: 2px; }
+  .hnote { font-size: 14px; color: var(--sub); line-height: 1.45; margin: 12px 0 0; }
+  .footsite { text-align: center; margin: 10px 0 0; font-size: 13.5px; }
+  .footsite a { color: var(--teal); font-weight: 700; text-decoration: none; }
   /* Fiyat listesi takip sayfasında kısa: ilk kalemler + "Tüm fiyatlar" */
   .pmore { display: block; width: 100%; margin-top: 10px; padding: 12px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff;
     color: var(--teal); font: 800 15px var(--body); cursor: pointer; }
@@ -291,8 +365,10 @@
   <header class="hero">
     <div class="logo" id="logo" hidden></div>
     <div class="brand" id="brand">Sipariş Takip</div>
+    <p class="hello" id="hello" hidden></p>
     <h1 class="title" id="htitle">Halınız nerede?</h1>
     <nav class="quick" id="quick" hidden aria-label="Hızlı işlemler"></nav>
+    <a class="sitepill" id="sitepill" hidden></a>
   </header>
   <main class="wrap">
     <section class="card" id="gonecard" hidden aria-live="polite"></section>
@@ -305,6 +381,7 @@
     <section class="card paycard" id="paycard" hidden></section>
     <section class="card pushcard" id="pushcard" hidden aria-live="polite"></section>
     <section class="card ratecard" id="ratecard" hidden></section>
+    <section class="card homecard" id="homecard" hidden aria-label="Web sitemiz"></section>
     <section class="card sharecard" id="sharecard" hidden></section>
     <section class="card installcard" id="installcard" hidden></section>
     <section class="card reqcard" id="reqcard" hidden aria-live="polite"></section>
@@ -313,12 +390,12 @@
     <section class="card" id="tipcard" hidden></section>
     <section class="card" id="sitelinkcard" hidden></section>
     <p class="foot" id="foot">Bu bağlantı size özeldir; siparişlerinizin durumunu gösterir.</p>
+    <p class="footsite" id="footsite" hidden></p>
   </main>
   <div class="psheet" id="psheet" role="dialog" aria-label="Bildirim izni" hidden></div>
 
 <script>
-  var SUPABASE_URL = "https://hxldnojokckqgxecyxhc.supabase.co";
-  var SUPABASE_ANON_KEY = "sb_publishable_ZTqkY2ZJPKqtJo5eNycwAA_owbOKT52";
+  // SUPABASE_URL / SUPABASE_ANON_KEY sayfanın başındaki erken sorgu betiğinde tanımlı (v22)
 
   // Duraklar uygulamadaki aşama renkleriyle (constants/hat.ts Stage); "done" = geçildiyse yazılan
   var STOPS = [
@@ -387,6 +464,15 @@
   }
 
   var orderId = new URLSearchParams(window.location.search).get("id");
+  // v22 erken sorgular (sayfanın başındaki betik ya da firmanın sitesindeki yükleyici başlattı): yalnız BU siparişinkiler
+  // ve yalnız bir kez kullanılır; söz yoksa, hata verdiyse ya da biçimi tutmuyorsa sorgu eskisi gibi buradan gider.
+  var PRE = window.TAKIP_PRE && typeof window.TAKIP_PRE === "object" && orderId && window.TAKIP_PRE.id === orderId ? window.TAKIP_PRE : {};
+  function preTake(key, name, body) {
+    var p = PRE[key];
+    PRE[key] = null;
+    if (!p || typeof p.then !== "function") return rpc(name, body);
+    return p.then(function (r) { return r && r.ok ? r.v : rpc(name, body); }, function () { return rpc(name, body); });
+  }
   var wantsLocation = new URLSearchParams(window.location.search).get("konum") === "1";
   // Teslim mesajındaki "Bizi değerlendirin" bağlantısı (&puan=1): sayfa açılınca puan kartına kayar
   var wantsRating = new URLSearchParams(window.location.search).get("puan") === "1";
@@ -439,6 +525,22 @@
     img.src = url;
   }
 
+  // v22 (2026-12-03): müşterinin YALNIZ ilk adı ("Merhaba Ayşe") — kullanıcı "adı soyadı yazsa olur mu" diye sordu;
+  // bağlantıyı bilen herkes sayfayı açabildiği için soyadı / adres / telefon yazılmaz (sunucu göndermez: takip-yanit.sql
+  // track_order 'ad'). Büyük harfle yazılmış ad ("AYŞE") Türkçe kurala göre düzeltilir; yazı olarak basılır (HTML değil).
+  function firstNameText(v) {
+    var s = typeof v === "string" ? v.trim().slice(0, 20) : "";
+    if (s.length < 2) return "";
+    var rest = s === s.toLocaleUpperCase("tr-TR") ? s.slice(1).toLocaleLowerCase("tr-TR") : s.slice(1);
+    return s.charAt(0).toLocaleUpperCase("tr-TR") + rest;
+  }
+  function renderHello(v) {
+    var el = document.getElementById("hello");
+    var ad = firstNameText(v);
+    el.textContent = ad ? "Merhaba " + ad : "";
+    el.hidden = !ad;
+  }
+
   function render(data) {
     var card = document.getElementById("card");
     if (!data || !data.bulundu) {
@@ -447,6 +549,7 @@
     }
     if (data.firma_adi) document.getElementById("brand").textContent = data.firma_adi;
     showLogo(data.firma_logo, data.firma_adi);
+    renderHello(data.ad);
     googleUrl = googleReviewUrl(data.google_yorum);
     var idx = STOPS.findIndex(function (s) { return s.key === data.durum; });
     var delivered = data.durum === "Teslim edildi";
@@ -493,6 +596,7 @@
     quick.status = data.durum || "";
     quick.firma = data.firma_adi || "";
     renderQuick();
+    renderHome();
 
     card.innerHTML =
       '<p class="cap">SİPARİŞİNİZİN YOLCULUĞU</p>' +
@@ -674,7 +778,8 @@
     if (etaTimer) { clearInterval(etaTimer); etaTimer = setInterval(loadEta, etaEvery); }
   }
   function loadEta() {
-    rpc("track_route", { order_id: orderId }).then(function (r) {
+    // İlk soru sayfanın başında sorulmuştu (v22 erken sorgu); tazelemeler sunucuya gider
+    preTake("route", "track_route", { order_id: orderId }).then(function (r) {
       setEtaPace(r && r.rota && r.konum === true ? 30000 : 60000);
       if (r && r.rota) { routeShown = true; showRoute(r); return; }
       if (routeShown && Date.now() - etaReloadAt > 30000) { routeShown = false; etaReloadAt = Date.now(); stopEta(); load(3); return; }
@@ -1419,6 +1524,7 @@
       quick.kod = siteCode;
       quick.form = true;
       renderQuick();
+      renderHome();
       pageReady = true;
       renderInstall();
       renderPrices(info);
@@ -1437,13 +1543,20 @@
   // Takip sayfasından firmanın sitesine — firmanın kodu varsa ve firma siteyi açtıysa. v13: en alttaki "Fiyatlarımız ·
   // yeni sipariş" bağlantısı yerine üstteki "Sipariş ver" o formu açar, fiyat listesi (açıksa) burada kısa gösterilir.
   function loadSiteLink() {
-    rpc("site_link", { p_order: orderId }).then(function (r) {
+    preTake("link", "site_link", { p_order: orderId }).then(function (r) {
       if (!r || !r.kod) return;
       quick.kod = String(r.kod);
       renderQuick();
       if (document.getElementById("sharecard").hidden === false) renderShare();
       if (!r.fiyat) return;
-      return rpc("site_info", { p_code: quick.kod }).then(function (info) {
+      // Firma bilgisi de erken istenmiş olabilir (v22): yalnız AYNI kodunki kullanılır
+      var early = PRE.info, kod = quick.kod;
+      PRE.info = null;
+      var ask = function () { return rpc("site_info", { p_code: kod }); };
+      var info = early && typeof early.then === "function"
+        ? early.then(function (x) { return x && x.ok && x.kod === kod ? x.v : ask(); }, ask)
+        : ask();
+      return info.then(function (info) {
         if (info && info.bulundu) renderPrices(info, true);
       });
     }).catch(function () {});
@@ -1483,6 +1596,85 @@
         openRequest();
       };
     }
+  }
+
+  // ── v22 "Web sitemiz" (2026-12-03) ──
+  // Kullanıcı: "müşteri sitemizi sadece takip sayfasından ibaret sanıyor; takip sayfasında ana sitemize de yönlendirecek,
+  // dikkat çekecek simgeler ekleyelim, sitemize de baksın". Firmanın ana sitesi, sayfa firmanın kendi sitesinde (/takip/
+  // yükleyicisi) açıldığında bilinir: yükleyicinin verdiği adres (window.TAKIP_SITE.home). Site bilinmiyorsa hiçbir şey
+  // çizilmez (ortak adreste, sitesi olmayan firmada sayfa eskisi gibi).
+  // GÜVENLİK: adres yalnız https, kullanıcı adı / parola içermeyen, alan adı biçimindeki bir sunucu olabilir (javascript:
+  // ya da veri adresi bağlantıya giremez); bölüm bağlantıları yalnız AYNI sitenin adresi olabilir (başka siteye
+  // yönlendirme yok); yazılar esc ile basılır, simgeler yalnız aşağıdaki sabit tablodan seçilir.
+  var SVG24 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  var GLOBE = SVG24 + '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>';
+  var HOME_ICONS = {
+    hizmet: SVG24 + '<path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>',
+    fiyat: SVG24 + '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+    yorum: SVG24 + '<path d="M12 2.6l2.85 6.03 6.6.73-4.92 4.47 1.38 6.5L12 17.06l-5.91 3.27 1.38-6.5L2.55 9.36l6.6-.73z"/></svg>',
+    soru: SVG24 + '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.9"/><path d="M12 17.2h.01"/></svg>',
+    galeri: SVG24 + '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 15.5l-4.6-4.6a1.5 1.5 0 0 0-2.1 0L5.5 19.7"/></svg>',
+    iletisim: PHONE,
+    bolge: PIN,
+    site: GLOBE
+  };
+  /** Geçerli site adresi (sorgu ve çapa atılır); değilse "" */
+  function cleanHome(u) {
+    if (typeof u !== "string" || u.length > 200 || !/^https:\/\//i.test(u)) return "";
+    try {
+      var x = new URL(u);
+      if (x.protocol !== "https:" || x.username || x.password || !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(x.hostname)) return "";
+      return x.origin + x.pathname;
+    } catch (e) { return ""; }
+  }
+  function homeUrl() { return cleanHome(SITE.home); }
+  function homeHost(u) { try { return new URL(u).hostname.replace(/^www\./i, ""); } catch (e) { return ""; } }
+  /** Yükleyicinin verdiği bölüm bağlantıları (en çok 4): { ad, yol, simge } — yol yalnız AYNI sitenin adresi */
+  function homeLinks(home) {
+    var list = Array.isArray(SITE.baglantilar) ? SITE.baglantilar : [], out = [], origin = "";
+    try { origin = new URL(home).origin; } catch (e) { return out; }
+    for (var i = 0; i < list.length && out.length < 4; i++) {
+      var b = list[i] && typeof list[i] === "object" ? list[i] : {};
+      var ad = typeof b.ad === "string" ? b.ad.trim().slice(0, 28) : "";
+      if (ad.length < 2 || typeof b.yol !== "string" || b.yol.length > 200) continue;
+      try {
+        var x = new URL(b.yol, home);
+        if (x.protocol !== "https:" || x.origin !== origin || x.username || x.password) continue;
+        out.push({ ad: ad, href: x.href, icon: Object.prototype.hasOwnProperty.call(HOME_ICONS, b.simge) ? HOME_ICONS[b.simge] : GLOBE });
+      } catch (e) {}
+    }
+    return out;
+  }
+  function renderHome() {
+    var home = homeUrl(), host = home ? homeHost(home) : "";
+    var pill = document.getElementById("sitepill"), card = document.getElementById("homecard"), foot = document.getElementById("footsite");
+    var logo = document.getElementById("logo"), brand = document.getElementById("brand");
+    logo.classList.toggle("go", !!host);
+    brand.classList.toggle("go", !!host);
+    if (!home || !host) {
+      pill.hidden = true; card.hidden = true; foot.hidden = true;
+      logo.onclick = brand.onclick = null;
+      return;
+    }
+    // Üstte: hızlı düğmelerin altında tam genişlikte site düğmesi (alan adı yazar: "bu sayfa bir sitenin parçası")
+    pill.href = home;
+    pill.setAttribute("aria-label", "Web sitemizi açın: " + host);
+    pill.innerHTML = GLOBE + '<span class="sl">Web sitemiz</span><span class="sd">' + esc(host) + '</span><span class="sgo" aria-hidden="true">›</span>';
+    pill.hidden = false;
+    // Logo ve firma adı da ana sayfaya gider (her sitede alışılmış davranış)
+    logo.onclick = brand.onclick = function () { window.location.href = home; };
+    // Ortada: simgeli bölümler (yükleyici verdiyse) ya da tek cümle
+    var links = homeLinks(home);
+    card.innerHTML = '<a class="hhead" href="' + esc(home) + '"><div class="hic">' + GLOBE + '</div>' +
+      '<div class="ht"><b>Web sitemize de göz atın</b><small>' + esc(host) + '</small></div><div class="go" aria-hidden="true">›</div></a>' +
+      (links.length
+        ? '<div class="hgrid">' + links.map(function (l) { return '<a class="htile" href="' + esc(l.href) + '"><span class="hti">' + l.icon + '</span><span class="htl">' + esc(l.ad) + '</span></a>'; }).join("") + '</div>'
+        : '<p class="hnote">Hizmetlerimiz, fiyatlarımız ve bize ulaşabileceğiniz bilgiler sitemizde.</p>');
+    card.hidden = false;
+    // Altta site adresi. 14 Kasım'daki yükleyici (yukleyici < 2) sayfanın altına kendi bağlantısını ekliyor: iki kez olmasın
+    if (!(Number(SITE.yukleyici) >= 2)) { foot.hidden = true; return; }
+    foot.innerHTML = '<a href="' + esc(home) + '">' + esc((quick.firma ? quick.firma + " · " : "") + host) + '</a>';
+    foot.hidden = false;
   }
 
   // ── Komşunuza önerin (v13, teslimden sonra): firmanın sipariş adresi paylaşılır (WhatsApp ya da telefonun paylaş
@@ -1776,6 +1968,8 @@
   function renderGone(g) {
     if (g.firma_adi) document.getElementById("brand").textContent = g.firma_adi;
     showLogo(g.firma_logo, g.firma_adi);
+    quick.firma = g.firma_adi || "";
+    renderHome();
     var what = g.iptal ? "Bu sipariş iptal edildi" : "Bu sipariş kapatıldı";
     var note = document.getElementById("gonecard");
     if (g.kod) {
@@ -1799,7 +1993,8 @@
   // Sipariş az önce oluşturulduysa (mesaj hemen gider) sunucuya ulaşması birkaç saniye sürebilir: bulunamazsa önce
   // silinmiş / iptal edilmiş mi diye bakılır (öyleyse beklemeden yeni sipariş), değilse birkaç kez daha sorulur.
   function load(attempt) {
-    rpc("track_order", { order_id: orderId })
+    // İlk sorgu çoğu kez hazırdır (v22 erken sorgu); yeniden denemeler ve sonraki tazelemeler sunucuya gider
+    preTake("order", "track_order", { order_id: orderId })
       .then(function (data) {
         if (data && data.bulundu) { render(data); return; }
         return rpc("order_gone", { p_order: orderId })
@@ -1818,6 +2013,11 @@
         document.getElementById("card").innerHTML = '<div class="state"><b>Bağlantı hatası</b>İnternetinizi kontrol edip tekrar deneyin.</div>';
       });
   }
+
+  // v22 "Web sitemiz": site adresi sorguya bağlı değil (yükleyici verdi) — düğme sayfa açılır açılmaz görünür; sipariş
+  // gelince (ya da form / kapatıldı notu çizilince) firmanın adıyla yeniden çizilir. Sipariş yeni oluşturulmuş ve henüz
+  // sunucuda yoksa sayfa birkaç kez yeniden sorar: o arada da siteye yol durur.
+  renderHome();
 
   // Ana ekrandaki simgeden açılış (bildirgedeki start_url ?app=1): bu telefonun en son sipariş bağlantısı; hiç yoksa
   // firmanın sipariş formu (yükleyicinin verdiği kod)
