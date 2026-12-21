@@ -4,7 +4,11 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex" />
-<!-- v22 (2026-12-03): hızlı açılış + "web sitemiz" — kullanıcı: "takip linki biraz geç açılıyor; müşteri sitemizi yalnız takip sayfasından ibaret sanıyor, ana sitemize de yönlendiren dikkat çekici simgeler ekleyelim". (1) Açılış: sunucu sorguları sayfa inmeyi / yazı tipini BEKLEMEDEN başlar — sayfanın başındaki küçük betik (ya da firmanın sitesindeki /takip/ yükleyicisi) siparişi (track_order) ve firmanın sitesini (site_link) aynı anda sorar, sayfa hazır cevabı kullanır (window.TAKIP_PRE); yazı tipi artık çizimi bekletmez (önce telefonun yazı tipiyle çizilir). Ölçüm (zayıf 4G benzetimi, firma sitesinden): sipariş bilgisi 2,1 sn yerine ~1,1 sn'de. (2) Firmanın kendi sitesinde açıldıysa (yükleyici → window.TAKIP_SITE.home; ileride sunucudan firma_site): üstte "Web sitemiz · alanadi.com" düğmesi, logo / firma adı ana sayfaya gider, ortada "Web sitemize de göz atın" kartı (yükleyicinin verdiği simgeli bölüm bağlantıları: baglantilar), altta site adresi. Bağlantılar yalnız https ve yalnız o sitenin kendi adresi olabilir. (3) Başlıkta "Merhaba Ayşe": müşterinin YALNIZ ilk adı (kullanıcı onayı; soyadı / adres / telefon yazılmaz — bağlantıyı bilen herkes açabilir). SQL: track_order 'ad' (takip-yanit.sql) + çok araçlı canlı rota (takip-rota.sql route_publish, web-bildirim.sql push_route) — sayfanın kendisi bunlara bağlı değil. -->
+<!-- v26 (2026-12-21): WhatsApp önizlemesinde kapak görseli yok — kullanıcı: "ilk mesajda üstte halı nerede diye görsel çıkıyor, görsel olmasın". index.html'den og:image kalktı (bağlantının altında yalnız başlık ve site adresi kalır). Teşekkür ve sipariş sayfalarının kapağı durur: onu scripts/make-tracking-bundle.cjs ekler. -->
+<!-- v25 (2026-12-15): ödeme bildirimi + ölçü / tutar onayı — rakiplerde var (eksik planı 10, 11). (1) Kalanı olan, ölçülmüş siparişte "Ödeme yaptım (havale / EFT)": müşteri isterse tutar ve kısa not yazar, bildirim firmanın uygulamasına düşer; firma hesabına bakıp onaylar ya da reddeder, sayfa "bildiriminiz alındı / ödemeniz onaylandı / onaylanmadı" der. Para kendiliğinden hiçbir şeyi değiştirmez: onaylayan kişidir. (2) Ölçülmüş, teslim edilmemiş siparişte "Ölçü ve tutar" kartı: kalemlerin ölçüsü + toplam, "Ölçü ve tutarı onaylıyorum"; sayfa gördüğü toplamı gönderir, o arada değiştiyse yeni tutarı gösterip yeniden sorar; tutar sonradan değişirse onay düşer. Uygulamadaki "Onay iste" mesajının bağlantısı &onay=1 → kart vurgulu açılır. İkisi de firma Ayarlar'dan açana kadar KAPALI (sunucu kartı göndermez). SQL: supabase/takip-odeme-onay.sql (notice_info / notify_payment / approve_order); kurulmadıysa kartlar sessizce çıkmaz. Sorgu sayfanın başındaki erken sorguyla birlikte gider (açılış beklemez). Sayfada yine ad (ilk ad dışında) / adres / telefon yok. Uygulama bu sürümü <meta name="takip-odeme"> ile tanır. -->
+<!-- v24 (2026-12-10): tamamı ödenmiş siparişte "Ödendi ✓" satırında toplam da yazar ("Toplam 980 TL") — kullanıcı: "internet sitesinde tutar yazacaktı, müşteri ücreti belli olunca çıkacaktı orada". Ödenmemişte "Ödenecek tutar" aynı; sunucu (track_order tutar) değişmedi: ayar açık + ölçülmüş + ücretli siparişte gelir. -->
+<!-- v23 (2026-12-06): araçtaki sipariş BUGÜN gelir — kullanıcı: "araçta fiş gönderiyoruz, altında 'bugün halılarınız gelecek, evde misiniz' yazıyor; oraya takip linki ekleyelim". Araca yüklemek kayıttaki teslim gününü değiştirmez (erken yüklenen halının günü yarın / ileride olabilir); uygulama araçtaki siparişin mesajında hep "bugün" der (store/automsg receiptCaption). Sayfa da öyle: "Araçta" siparişte yanıt kartı "Bugün halılarınızı teslim etmek için adresinize geleceğiz" yazar ve kayıttaki gün geçmiş olsa da gösterilir (önce kayıttaki günü yazıyordu: "Yarın …"). "Tahmini teslim" satırı geçmiş tarihi yazmaz (gecikmiş işte "Tahmini teslim: 04.12" yanıltıcıydı). Uygulama bu sürümü <meta name="takip-aracta-bugun"> ile tanır: o yayında değilken erken yüklenen siparişin fiş yazısına bağlantı koymaz. -->
+<!-- v22 (2026-12-03):hızlı açılış + "web sitemiz" — kullanıcı: "takip linki biraz geç açılıyor; müşteri sitemizi yalnız takip sayfasından ibaret sanıyor, ana sitemize de yönlendiren dikkat çekici simgeler ekleyelim". (1) Açılış: sunucu sorguları sayfa inmeyi / yazı tipini BEKLEMEDEN başlar — sayfanın başındaki küçük betik (ya da firmanın sitesindeki /takip/ yükleyicisi) siparişi (track_order) ve firmanın sitesini (site_link) aynı anda sorar, sayfa hazır cevabı kullanır (window.TAKIP_PRE); yazı tipi artık çizimi bekletmez (önce telefonun yazı tipiyle çizilir). Ölçüm (zayıf 4G benzetimi, firma sitesinden): sipariş bilgisi 2,1 sn yerine ~1,1 sn'de. (2) Firmanın kendi sitesinde açıldıysa (yükleyici → window.TAKIP_SITE.home; ileride sunucudan firma_site): üstte "Web sitemiz · alanadi.com" düğmesi, logo / firma adı ana sayfaya gider, ortada "Web sitemize de göz atın" kartı (yükleyicinin verdiği simgeli bölüm bağlantıları: baglantilar), altta site adresi. Bağlantılar yalnız https ve yalnız o sitenin kendi adresi olabilir. (3) Başlıkta "Merhaba Ayşe": müşterinin YALNIZ ilk adı (kullanıcı onayı; soyadı / adres / telefon yazılmaz — bağlantıyı bilen herkes açabilir). SQL: track_order 'ad' (takip-yanit.sql) + çok araçlı canlı rota (takip-rota.sql route_publish, web-bildirim.sql push_route) — sayfanın kendisi bunlara bağlı değil. -->
 <!-- v21 (2026-12-02): konuma göre süre — kullanıcı: "daha canlı olsun; araç adrese yaklaştıkça süre konuma göre düşsün". Rotayı başlatan telefon rota sürerken konumunu sunucuya bildirir (supabase/takip-rota.sql route_pos); track_route kalan süreyi aracın o anki konumundan hesaplar (araç → önünüzdeki duraklar → siz) ve önünüzdeki durağı sunucuda sayar (tamamlanan / geçilen durak telefon listeyi yeniden yazmadan düşer). Kartta: süre konumdan geliyorsa dakika 5'e yuvarlanmadan ve dar aralıkla yazılır, sayfa 30 sn'de bir tazelenir; sıradaki durak sizseniz "Araç yaklaşık 1,2 km uzakta" yazısı ve araç yaklaştıkça dolan yaklaşma çubuğu çıkar. Aracın konumu ve başka müşterinin adresi yine gösterilmez (sunucu yalnız dakika, durak sayısı ve — sıradaki sizseniz — uzaklığı verir). Konum yoksa kart v20'deki gibi çalışır. -->
 <!-- v20 (2026-11-28): canlı takip kartı — rota yayındayken sayfanın en üstünde ayrı kart: CANLI işareti, "Önünüzde 3 durak var", tahmini varış ARALIĞI ("16:45 – 17:15"; önünüzdeki durak arttıkça geniş), rota çizgisi (araç → adressiz durak noktaları → evinizin simgesi; tamamlanan duraklar dolu, araç ilerler), sıra size gelince "Sıradaki durak sizsiniz!" ve ev simgesi turuncu. Kullanıcı: "canlı takip çok sade, 10 adresim varsa rota şeklinde çizgi gibi yapılsa". Araçtaki siparişte rota yoksa aynı kart araç süresiyle. SQL DEĞİŞMEDİ (track_route / track_vehicle aynı). Başka müşterinin adı / adresi ve şoförün konumu yine gösterilmez. -->
 <!-- v19 (2026-11-28): ödenecek tutar — firma Ayarlar'da "Takip sayfasında tutar"ı açtıysa teslimata çıkmış (Teslim edilecek / Araçta) ve ölçülmüş siparişte kartta "Ödenecek tutar: 1.250 TL" (kısmen ödenmişse altında toplam ve ödenen; tamamı ödenmişse "Ödendi ✓"). Kullanıcı: "sipariş dağıtıma çıktı, ücreti internet sitesinde görse olur mu". Sunucu (track_order tutar) ayar kapalıyken / başka aşamada hiç göndermez. -->
@@ -12,7 +16,9 @@
 <!-- v16 (2026-11-25): güvenlik — geçersiz tarih artık ham basılmaz (firma / çalışan tarih alanına HTML yazıp sayfada betik çalıştırabiliyordu). SQL paketi: track_order tarihleri yalnız YYYY-AA-GG döndürür, site siparişinde addan < > ayıklanır, bildirim anahtarı hesap başına 5, sipariş fotoğrafı silme çalışır. -->
 <!-- v14 (2026-11-15): link = kimlik — müşteri bağlantısından hiçbir şey yazmadan sipariş verir: "Sipariş ver" her aşamadaki siparişte gün seçtirir (bekleyen alımı varsa WhatsApp'tan ekleme), talep uygulamada kendiliğinden siparişe döner (talep.oto); sipariş formu (siparis.html?s=KOD) bu telefonun daha önce açtığı bağlantılardan müşteriyi tanır ("Hoş geldiniz", site_known) — ad / telefon / adres sayfaya hiç gelmez. Kullanıcı: "müşteriye link gidiyor, tıkladığında bilgileri kayıtlı olsun; link üzerinden girmeyenler bilgi girsin". Alttan çıkan "Halınız hazır olunca haber verelim mi?" penceresi (takip bağlantısında, formda sipariş verince; "Şimdi değil" → 7 gün): önce bizim penceremiz, "Evet"e dokununca tarayıcının izin penceresi. v13 (2026-11-15): sayfa yalnız takip değil, işe yarar — üstte hızlı düğmeler (Sipariş ver · Ara · WhatsApp; "Sipariş ver" duruma göre "Tekrar yıkat" kartına, firmanın sipariş formuna ya da WhatsApp'a gider), takip sayfasında fiyat listesi (ilk kalemler + "Tüm fiyatlar"), teslimden sonra "Komşunuza önerin" (paylaş) ve halı bakım önerileri. Kullanıcı: "sipariş ver kısmı altta kalıyor, fark edilmiyor; üst satırlara". v12 (2026-11-14): firmalar karışmaz — müşterinin ad / telefon / adres / konumu bu telefonda FİRMA KODUNA GÖRE ayrı hatırlanır (v11'in ortak kaydı silinir); "Siparişlerim" başka firmanın siparişleri araya girse de 10 kimliğe kadar dener. Sayfa firmaların kendi alan adından da açılabilir (/takip/ yükleyici, store/tracking siteBase). v11 (2026-11-13): "Siparişlerim" — müşteri elindeki herhangi bir sipariş bağlantısından / siteden önceki siparişlerini görür (customer_orders; tutar, adres, telefon yok); ad, telefon, adres ve konum bu telefonda bütün firma siteleri için ortak hatırlanır ("Unut" ile silinir). v10 (2026-11-13): silinen / iptal edilen siparişin bağlantısı hata ya da "bekleniyor" demez → "Bu sipariş kapatıldı" + firmanın sipariş formu (order_gone). v9 (2026-11-13): firma sitesi — siparis.html?s=KOD ile müşteri (yeni ya da eski) kendi siparişini verir, fiyatları görür; takip sayfasından siteye bağlantı. Aynı sayfa üç dosya olarak yayınlanır (index / tesekkur / siparis — yalnız önizleme başlığı ve kapağı farklı; scripts/make-tracking-bundle.cjs). v8: "Tekrar yıkat" kartı. v7: müşteri yanıtı kartı + "Google'da yorum yaz" + havale/EFT hesabı. Uygulama bu işaretlerle sayfanın neyi desteklediğini anlar (store/order-replies, store/order-requests) -->
 <meta name="takip-yanit" content="1" />
+<meta name="takip-aracta-bugun" content="1" />
 <meta name="takip-talep" content="1" />
+<meta name="takip-odeme" content="1" />
 <meta name="site-siparis" content="1" />
 <meta name="theme-color" content="#0f766e" />
 <meta name="description" content="Hizmetimizi değerlendirin; halılarınızı yeniden yıkatmak için gününüzü seçin." />
@@ -50,7 +56,8 @@
           body: JSON.stringify(body)
         }).then(function (r) { return r.json(); }).then(function (v) { return { ok: true, v: v }; }, function () { return { ok: false }; });
       };
-      var pre = { id: id, order: post("track_order", { order_id: id }), link: post("site_link", { p_order: id }), route: post("track_route", { order_id: id }) };
+      // notice: ödeme bildirimi + ölçü / tutar onayı kartları (v25, notice_info) — aynı anda sorulur, kart sayfayla gelir
+      var pre = { id: id, order: post("track_order", { order_id: id }), link: post("site_link", { p_order: id }), route: post("track_route", { order_id: id }), notice: post("notice_info", { p_order: id }) };
       // Fiyat listesi açıksa (site_link.fiyat) firmanın bilgisi de sıra beklemeden istenir
       pre.info = pre.link.then(function (r) {
         var kod = r && r.ok && r.v && r.v.kod && r.v.fiyat ? String(r.v.kod) : "";
@@ -359,6 +366,20 @@
   .psheet .pyes { background: var(--teal); color: #fff; }
   .psheet .pno { background: #eef2f3; color: var(--ink); }
   .psheet .pyes:disabled { opacity: .7; }
+  /* v25 ölçü / tutar onayı + ödeme bildirimi (firma açtıysa; para kendiliğinden değişmez — firma onaylar) */
+  .apprcard.hl, .paidcard.hl { border: 2px solid var(--teal); }
+  .ilist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .ilist li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--ink); }
+  .ilist .in { min-width: 0; overflow-wrap: anywhere; }
+  .ilist .in small { display: block; font-size: 12.5px; color: var(--sub); margin-top: 2px; }
+  .ilist .iq { flex: none; font: 700 18px/1.1 var(--num); white-space: nowrap; }
+  .ilist .iq small { font: 600 12.5px var(--body); color: var(--sub); margin-left: 3px; }
+  .itot { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 0 14px; font-size: 15px; font-weight: 800; color: var(--ink); }
+  .itot b { font: 700 26px/1 var(--num); }
+  .okt { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 600; opacity: 0.85; }
+  .warn { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 13px; padding: 11px 13px; font-size: 14px; font-weight: 700; line-height: 1.4; margin: 0 0 12px; }
+  .hint { font-size: 12.5px; color: var(--sub); text-align: center; line-height: 1.4; margin: 10px 0 0; }
+  .paidcard .btn.next { margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -376,9 +397,11 @@
     <section class="card" id="card" aria-live="polite">
       <div class="state"><div class="spinner"></div>Sorgulanıyor…</div>
     </section>
+    <section class="card apprcard" id="apprcard" hidden aria-live="polite"></section>
     <section class="card replycard" id="replycard" hidden aria-live="polite"></section>
     <section class="card loccard" id="loccard" hidden></section>
     <section class="card paycard" id="paycard" hidden></section>
+    <section class="card paidcard" id="paidcard" hidden aria-live="polite"></section>
     <section class="card pushcard" id="pushcard" hidden aria-live="polite"></section>
     <section class="card ratecard" id="ratecard" hidden></section>
     <section class="card homecard" id="homecard" hidden aria-label="Web sitemiz"></section>
@@ -482,6 +505,8 @@
   // kartı en üste gelir, mesajdaki gün seçili açılır
   var wantsRequest = new URLSearchParams(window.location.search).get("talep") === "1";
   var wantsDay = String(new URLSearchParams(window.location.search).get("gun") || "").slice(0, 10);
+  // Uygulamadaki "Onay iste" mesajının bağlantısı (&onay=1, v25): ölçü / tutar kartı vurgulu açılır
+  var wantsApproval = new URLSearchParams(window.location.search).get("onay") === "1";
   var STAR ='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.85 6.03 6.6.73-4.92 4.47 1.38 6.5L12 17.06l-5.91 3.27 1.38-6.5L2.55 9.36l6.6-.73z"/></svg>';
   var STAR_TEXT = ["", "Çok kötü", "Kötü", "Orta", "İyi", "Çok iyi"];
 
@@ -562,9 +587,9 @@
       if (state === "now") {
         extra = '<div class="note">' + esc(LINES[s.key] || "") + '</div>';
         if (s.key === "Teslim alınacak" && data.alis_tarihi) extra += '<div class="when">Alış günü: ' + fmtDate(data.alis_tarihi) + '</div>';
-        else if (!delivered && data.teslim_tarihi && i <= 3) extra += '<div class="when">Tahmini teslim: ' + fmtDate(data.teslim_tarihi) + '</div>';
+        else if (!delivered && notPast(data.teslim_tarihi) && i <= 3) extra += '<div class="when">Tahmini teslim: ' + fmtDate(data.teslim_tarihi) + '</div>';
         // Rotadaki sıra / tahmini varış artık burada tek satır değil, en üstteki canlı takip kartında (v20, renderLive)
-      } else if (state === "todo" && s.key === "Teslim edilecek" && data.teslim_tarihi && idx === 0) {
+      } else if (state === "todo" && s.key === "Teslim edilecek" && notPast(data.teslim_tarihi) && idx === 0) {
         // Alımdan önce teslim tahmini buradadır; sonra şu anki durakta yazar (iki kez görünmesin)
         extra = '<div class="when">tahmini ' + fmtDate(data.teslim_tarihi) + '</div>';
       }
@@ -587,7 +612,8 @@
           (odenen > 0.009 ? '<div class="ksub">Toplam ' + tlPrice(tt.toplam) + ' · Ödenen ' + tlPrice(odenen) + '</div>' : '') +
           '</div><div class="v num">' + tlPrice(kalan) + '</div></div>';
       } else {
-        rows += '<div class="row"><div class="k">Ödeme</div><div class="v">Ödendi ✓</div></div>';
+        // v24: tamamı ödenmişse toplam da yazar (müşteri ne ödediğini görsün)
+        rows += '<div class="row"><div class="k">Ödeme<div class="ksub">Toplam ' + tlPrice(tt.toplam) + '</div></div><div class="v">Ödendi ✓</div></div>';
       }
     }
 
@@ -608,7 +634,10 @@
     // Geçmiş gün sorulmaz (gecikmiş siparişte "8 Kasım geleceğiz" olmasın — firma arar). Yıkamadaki siparişte teslim günü
     // yalnız bugün/yarınsa sorulur (akşamdan "yarın geliyoruz"; daha ilerisi henüz tahmini)
     var REPLY_STAGES = { "Teslim alınacak": 1, "Hazır": 1, "Teslim edilecek": 1, "Araçta": 1 };
-    var vday = String(data.ziyaret_gun || "").slice(0, 10);
+    var vday = replyDay(data);
+    // Araçtaki siparişin kayıttaki günü bugün değilse (erken yüklenmiş / gecikmiş) önceki yanıt O gün içindi: "Bugün …
+    // ilettiniz" diye gösterilmez, soru bugün için yeniden sorulur (yeni yanıt eskisinin üzerine yazılır — reply_order)
+    if (data.yanit && data.durum === "Araçta" && String(data.ziyaret_gun || "").slice(0, 10) !== ymd(new Date())) data.yanit = null;
     var tmr = new Date(); tmr.setDate(tmr.getDate() + 1);
     var stageOk = REPLY_STAGES[data.durum] || (data.durum === "Yıkamada" && vday <= ymd(tmr));
     if (data.yanit_destek && vday && vday >= ymd(new Date()) && stageOk) renderReply(data, wantsReply);
@@ -616,6 +645,8 @@
 
     // Havale / EFT hesabı (sunucu yalnız firma ayarı açık + sipariş ölçülmüş ve ödenmemişse gönderir)
     renderBank(data.banka, data.makbuz);
+    // v25 ölçü / tutar onayı + "Ödeme yaptım" (notice_info; firma açmadıysa kartlar çıkmaz)
+    loadNotice();
 
     // Konum paylaşımı: halı alınmadan önce ya da firma özellikle istediyse (?konum=1, vurgulu). Halı alındıktan sonra
     // adres zaten biliniyor ve kapıda konum kaydediliyor — her aşamada çıkan kart gereksiz kalabalıktı (2026-11-06).
@@ -805,10 +836,22 @@
     if (s === ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1))) return "Yarın";
     return fmtDate(s);
   }
+  // Tarih bugün ya da ileride mi ("Tahmini teslim" geçmiş günü yazmaz: gecikmiş işte yanıltıcı)
+  function notPast(s) {
+    var d = String(s || "").slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= ymd(new Date());
+  }
+  // Yanıt kartının günü (v23): araçtaki sipariş BUGÜN gelir — kayıttaki teslim günü erken yüklenen halıda yarın /
+  // ileride, gecikende geçmiş olabilir (uygulama araçtaki siparişin mesajında hep "bugün" der). Öbür aşamalarda kayıttaki gün.
+  // Kayıtta gün hiç yoksa kart yine çıkmaz: sunucu (reply_order) günsüz siparişin yanıtını kaydetmez.
+  function replyDay(data) {
+    var d = String(data.ziyaret_gun || "").slice(0, 10);
+    return data.durum === "Araçta" && d ? ymd(new Date()) : d;
+  }
   function renderReply(data, highlight) {
     var box = document.getElementById("replycard");
     var pickup = data.durum === "Teslim alınacak";
-    var day = dayWord(String(data.ziyaret_gun).slice(0, 10));
+    var day = dayWord(replyDay(data));
     var title = pickup ? "Halılarınızı almaya geliyoruz" : "Halılarınızı getiriyoruz";
     box.hidden = false;
     box.classList.toggle("hl", !!highlight && !data.yanit);
@@ -1074,6 +1117,253 @@
         });
       };
     });
+  }
+
+  // ── v25 (2026-12-15): ölçü / tutar onayı + ödeme bildirimi (notice_info / approve_order / notify_payment —
+  // supabase/takip-odeme-onay.sql). İkisi de firma Ayarlar'dan açana kadar KAPALI: sunucu kart göndermez. SQL
+  // kurulmadıysa sorgu hata döner, kartlar sessizce çıkmaz. PARA KENDİLİĞİNDEN DEĞİŞMEZ: "Ödeme yaptım" firmanın
+  // uygulamasına bildirim düşürür, firma hesabına bakıp onaylar ya da reddeder; ölçü / tutar onayı yalnız "müşteri bu
+  // tutarı gördü ve onayladı" işaretidir. Sayfaya ad / adres / telefon gelmez; müşterinin notu da geri gösterilmez
+  // (gönderen adı yazılmış olabilir — bağlantıyı bilen herkes sayfayı açabilir).
+  var noticeInfo = null;   // son notice_info cevabı: { destek, odeme, onay }
+  var payForm = false;     // ödeme formu açık: sayfa tazelenince (canlı rota) yazılanlar silinmesin
+  var apprMsg = "";        // onay kartında bir kez gösterilecek uyarı ("tutar az önce değişti")
+  var apprScrolled = false;
+  var APPR_LABEL = "Ölçü ve tutarı onaylıyorum";
+  var PAY_LABEL = "Ödeme yaptım (havale / EFT)";
+  function hideCard(id) { document.getElementById(id).hidden = true; }
+  function loadNotice() {
+    preTake("notice", "notice_info", { p_order: orderId }).then(function (r) {
+      noticeInfo = r && r.destek === true ? r : null;
+      renderApproval();
+      if (!payForm) renderPaid();
+    }, function () {
+      // Bağlantı koptuysa önceki kartlar yerinde kalır (tazeleme sırasında kaybolmasın); ilk açılışta zaten yoklar
+      if (!noticeInfo) { hideCard("apprcard"); hideCard("paidcard"); }
+    });
+  }
+  // "2026-12-15T14:03:22.123456+00:00" → "15 Aralık 14:03" (telefonun saatiyle). Sunucunun mikrosaniyesini bazı
+  // tarayıcılar okuyamaz: üç haneye kısaltılır. Okunamazsa boş (ham yazı basılmaz).
+  function stampText(s) {
+    var d = new Date(String(s || "").replace(/(\.\d{3})\d+/, "$1"));
+    return isNaN(d.getTime()) ? "" : d.getDate() + " " + MONTHS[d.getMonth()] + " " + hhmm(d);
+  }
+  // Ölçü yazısı ("12,5" ya da "12.5") → "12,5"; okunamazsa boş. Çıktı yalnız rakam ve virgül (HTML'e güvenle girer).
+  function qtyText(v) {
+    var n = Number(String(v == null ? "" : v).replace(",", "."));
+    return isFinite(n) && n > 0 ? String(Math.round(n * 100) / 100).replace(".", ",") : "";
+  }
+  // Tutar kutusu: uygulamadaki store/amount.ts parseAmount ile aynı kural — "1.250" = 1250, "1.250,50", "12,5", "12.5";
+  // belirsiz "1,250" geçersiz (yanlış tutar bildirmektense yeniden yazdırılır). Sayı (> 0, kuruşa yuvarlanmış) ya da null.
+  function parseAmountTr(text) {
+    var t = String(text || "").trim().replace(/[\s₺]|TL$/gi, "");
+    if (!/^\d[\d.,]*$/.test(t)) return null;
+    var dots = t.split(".").length - 1, commas = t.split(",").length - 1, norm;
+    if (dots > 0 && commas > 0) {
+      var dec = t.lastIndexOf(",") > t.lastIndexOf(".") ? "," : ".";
+      var tho = dec === "," ? "." : ",";
+      if (t.split(dec).length !== 2) return null;
+      norm = t.split(tho).join("").replace(dec, ".");
+    } else if (commas > 0) {
+      if (commas > 1 || /,\d{3,}$/.test(t)) return null;
+      norm = t.replace(",", ".");
+    } else if (dots > 1 || (dots === 1 && /^[1-9]\d{0,2}\.\d{3}$/.test(t))) {
+      if (!/^[1-9]\d{0,2}(\.\d{3})+$/.test(t)) return null;
+      norm = t.split(".").join("");
+    } else {
+      norm = t;
+    }
+    var n = Number(norm);
+    var r = isFinite(n) ? Math.round(n * 100) / 100 : 0;
+    return r > 0 ? r : null;
+  }
+  // Kutuya dolan tutar: binlik ayraçsız, kuruş virgülle ("1250", "640,5") — yukarıdaki okuma bunu hep doğru okur
+  function amountFill(v) {
+    var n = Number(v);
+    return isFinite(n) && n > 0 ? String(Math.round(n * 100) / 100).replace(".", ",") : "";
+  }
+
+  // Ölçü ve tutar: kalemlerin ölçüsü + toplam, "Ölçü ve tutarı onaylıyorum". Sayfa GÖSTERDİĞİ toplamı gönderir: o arada
+  // yeniden ölçüldüyse sunucu 'degisti' der, sayfa yeni tutarla çizilir ve müşteri yeniden onaylar. Tutar sonradan
+  // değişirse onay düşer (sunucu onaylandi'yı göndermez, degisti = true).
+  function renderApproval() {
+    var box = document.getElementById("apprcard");
+    var a = noticeInfo && noticeInfo.onay && typeof noticeInfo.onay === "object" ? noticeInfo.onay : null;
+    var warn = apprMsg;
+    apprMsg = "";
+    if (!a || !isFinite(Number(a.toplam)) || !(Number(a.toplam) > 0)) { box.hidden = true; return; }
+    var list = (Array.isArray(a.kalemler) ? a.kalemler : []).filter(function (k) { return k && typeof k === "object"; }).map(function (k) {
+      var q = qtyText(k.miktar);
+      var pcs = Number(k.adet) > 0 && Number(k.adet) < 10000 ? Math.round(Number(k.adet)) : 0;
+      var m2 = k.birim === "m²";
+      var right = m2 ? (q ? q + '<small>m²</small>' : '—') : (q || (pcs ? String(pcs) : "—")) + '<small>adet</small>';
+      return '<li><span class="in">' + esc(String(k.ad || "").trim() || "Ürün") + (m2 && pcs ? '<small>' + pcs + ' parça</small>' : '') +
+        '</span><span class="iq">' + right + '</span></li>';
+    }).join("");
+    var done = !!a.onaylandi;
+    var when = done ? stampText(a.onaylandi) : "";
+    box.hidden = false;
+    box.classList.toggle("hl", wantsApproval && !done);
+    box.innerHTML =
+      '<p class="loc-title">Ölçü ve tutar</p>' +
+      '<p class="loc-text">' + (done ? "Halılarınızın ölçüsü ve tutarı."
+        : a.degisti ? "Ölçü ya da tutar değişti. Lütfen yeniden kontrol edip onaylayın."
+        : "Halılarınız ölçüldü. Ölçüleri ve tutarı kontrol edin; uygunsa onaylayın.") + '</p>' +
+      (warn ? '<div class="warn">' + esc(warn) + '</div>' : '') +
+      (list ? '<ul class="ilist">' + list + '</ul>' : '') +
+      '<div class="itot"><span>Toplam</span><b>' + tlPrice(a.toplam) + '</b></div>' +
+      (done
+        ? '<div class="ok">✓ Ölçü ve tutarı onayladınız' + (when ? '<span class="okt">' + esc(when) + '</span>' : '') + '</div>'
+        : '<button class="btn btn-loc" id="apprbtn">' + APPR_LABEL + '</button><div id="apprerr"></div>' +
+          '<p class="hint">Bir yanlışlık görürseniz lütfen bizi arayın.</p>');
+    if (wantsApproval && !apprScrolled) {
+      apprScrolled = true;
+      box.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    var btn = document.getElementById("apprbtn");
+    if (!btn) return;
+    btn.onclick = function () {
+      var err = document.getElementById("apprerr");
+      btn.disabled = true; btn.textContent = "Gönderiliyor…"; err.innerHTML = "";
+      rpc("approve_order", { p_order: orderId, p_total: Number(a.toplam) })
+        .then(function (r) {
+          // tekrar: aynı anda iki dokunuş — ilki kaydedildi
+          if (r && (r.ok || r.hata === "tekrar")) {
+            // Sayfa o arada tazelendiyse (canlı rota) kart yeni cevaptan çizilir: işaret ona da konur
+            var cur = noticeInfo && noticeInfo.onay && typeof noticeInfo.onay === "object" ? noticeInfo.onay : a;
+            cur.onaylandi = a.onaylandi = new Date().toISOString();
+            cur.degisti = a.degisti = false;
+            renderApproval();
+            return;
+          }
+          if (r && r.hata === "degisti") {
+            // O arada yeniden ölçüldü / tutar değişti: bütün sayfa yeni tutarla çizilir, müşteri yeniden bakıp onaylar
+            apprMsg = "Tutar az önce değişti; lütfen yeni ölçüyü ve tutarı kontrol edin.";
+            load(3);
+            return;
+          }
+          btn.disabled = false; btn.textContent = APPR_LABEL;
+          err.innerHTML = '<div class="err">' + (r && r.hata === "yogun"
+            ? "Çok fazla deneme yapıldı. Lütfen biraz sonra yeniden deneyin ya da bizi arayın."
+            : "Onayınız kaydedilemedi. Lütfen bizi arayın.") + '</div>';
+        })
+        .catch(function () {
+          btn.disabled = false; btn.textContent = APPR_LABEL;
+          err.innerHTML = '<div class="err">Bağlantı hatası, tekrar deneyin.</div>';
+        });
+    };
+  }
+
+  // "Ödeme yaptım (havale / EFT)": kalanı olan, ölçülmüş siparişte. Bildirimden sonra kart durumu söyler: alındı
+  // (düzeltilebilir) · onaylandı · onaylanmadı (yeniden bildir). Ödenmiş siparişte son bildirimin sonucu 30 gün durur;
+  // reddedilmiş eski bildirim ödenmiş siparişte gösterilmez (boşuna kaygılandırmasın).
+  function renderPaid() {
+    var box = document.getElementById("paidcard");
+    var p = noticeInfo && noticeInfo.odeme && typeof noticeInfo.odeme === "object" ? noticeInfo.odeme : null;
+    var last = p && p.son && typeof p.son === "object" ? p.son : null;
+    payForm = false;
+    box.classList.remove("hl");
+    if (!p || (!p.acik && (!last || last.durum === "red"))) { box.hidden = true; return; }
+    var title, body, action = "";
+    if (last && last.durum === "yeni") {
+      var sent = stampText(last.zaman);
+      title = "Ödeme bildiriminiz alındı";
+      body = '<div class="ok">' + (Number(last.tutar) > 0 ? tlPrice(last.tutar) + ' ödemeniz' : 'Ödemeniz') +
+        ' hesabımıza geçince onaylayacağız.' + (sent ? '<span class="okt">Bildirim: ' + esc(sent) + '</span>' : '') + '</div>';
+      if (p.acik) action = "Bildirimi düzelt";
+    } else if (last && last.durum === "kabul") {
+      var at = stampText(last.kapanis);
+      title = "Ödemeniz onaylandı";
+      body = '<div class="ok">✓ ' + (Number(last.islenen) > 0 ? tlPrice(last.islenen) + ' ödemeniz' : 'Ödemeniz') +
+        ' hesabımıza geçti. Teşekkür ederiz!' + (at ? '<span class="okt">' + esc(at) + '</span>' : '') + '</div>';
+      if (p.acik) {
+        body += '<p class="hint">Kalan tutar için de ödeme yaptıysanız bildirebilirsiniz.</p>';
+        action = "Yeni ödeme bildir";
+      }
+    } else if (last && last.durum === "red") {
+      title = "Ödeme bildirimi";
+      body = '<div class="ok no">Önceki bildiriminizdeki ödeme hesabımızda görünmüyor. Ödemeyi yaptıysanız yeniden bildirin ya da bizi arayın.</div>';
+      action = "Yeniden bildir";
+    } else {
+      // Başlık IBAN kartının ("Havale / EFT ile ödeme") hemen altında onu tekrarlamasın
+      title = "Ödemenizi yaptınız mı?";
+      body = '<p class="loc-text">Havale / EFT ile ödediyseniz bize bildirin; hesabımıza geçince onaylayacağız.</p>';
+      action = PAY_LABEL;
+    }
+    box.hidden = false;
+    box.innerHTML = '<p class="loc-title">' + esc(title) + '</p>' + body +
+      (action ? '<button class="btn ' + (last ? 'btn-call' : 'btn-loc') + (last ? ' next' : '') + '" id="paygo">' + esc(action) + '</button>' : '');
+    var go = document.getElementById("paygo");
+    if (go) go.onclick = function () {
+      // Düzeltmede önceki tutar kutuya gelir; yeni bildirimde (biliniyorsa) kalan
+      var edit = !!(last && last.durum === "yeni");
+      renderPayForm(edit ? amountFill(last.tutar) : amountFill(p.kalan), edit);
+    };
+  }
+  function renderPayForm(prefill, edit) {
+    var box = document.getElementById("paidcard");
+    var p = noticeInfo && noticeInfo.odeme;
+    if (!p) return;
+    payForm = true;
+    box.hidden = false;
+    box.classList.add("hl");
+    box.innerHTML =
+      '<p class="loc-title">' + (edit ? "Bildirimi düzeltin" : "Ödeme bildirimi") + '</p>' +
+      // Kutuya dolan kalanın nereden geldiği görünsün (kalan yalnız "Takip sayfasında tutar" açıksa gelir)
+      '<p class="loc-text">' + (Number(p.kalan) > 0 ? 'Ödenecek tutar: <b>' + tlPrice(p.kalan) + '</b>. ' : '') +
+        'Gönderdiğiniz tutarı ve dilerseniz kısa bir not yazın. Ödeme hesabımıza geçince onaylarız.</p>' +
+      '<label class="fld" id="payamtf"><span class="fl">Gönderdiğiniz tutar <small>(isteğe bağlı)</small></span>' +
+        '<input id="payamt" type="text" inputmode="decimal" autocomplete="off" maxlength="16" placeholder="Örn. 1.250" value="' + esc(prefill) + '" /></label>' +
+      '<label class="fld"><span class="fl">Not <small>(isteğe bağlı)</small></span>' +
+        '<textarea id="paynote" maxlength="200" placeholder="' + (edit ? "Önceki notunuz korunur; değiştirmek için yazın" : "Gönderen adı, banka…") + '"></textarea></label>' +
+      '<div class="btn-row ask"><button class="btn btn-loc" id="paysend">Bildir</button>' +
+        '<button class="btn btn-call" id="paycancel">Vazgeç</button></div><div id="paymsg"></div>';
+    document.getElementById("paycancel").onclick = function () { renderPaid(); };
+    document.getElementById("paysend").onclick = function () {
+      var send = document.getElementById("paysend");
+      var msg = document.getElementById("paymsg");
+      var field = document.getElementById("payamtf");
+      var raw = document.getElementById("payamt").value.trim();
+      var amt = raw ? parseAmountTr(raw) : null;
+      msg.innerHTML = "";
+      field.classList.toggle("bad", !!raw && amt === null);
+      if (raw && amt === null) {
+        msg.innerHTML = '<div class="err">Tutarı rakamla yazın (örn. 1250 ya da 1.250,50) ya da boş bırakın.</div>';
+        return;
+      }
+      var note = document.getElementById("paynote").value.trim();
+      send.disabled = true; send.textContent = "Gönderiliyor…";
+      rpc("notify_payment", { p_order: orderId, p_amount: amt, p_note: note || null })
+        .then(function (r) {
+          var why = r && r.hata;
+          // tekrar: aynı anda iki dokunuş — ilki kaydedildi
+          if (r && (r.ok || why === "tekrar")) {
+            // Kart hemen "alındı" der; sunucunun zamanı bir sonraki açılışta gelir. Sayfa form açıkken tazelendiyse
+            // (canlı rota) kart yeni cevaptan çizilir: bildirim ona yazılır.
+            var cur = noticeInfo && noticeInfo.odeme && typeof noticeInfo.odeme === "object" ? noticeInfo.odeme : p;
+            cur.son = { durum: "yeni", tutar: amt, islenen: null, zaman: new Date().toISOString(), kapanis: null };
+            renderPaid();
+            return;
+          }
+          if (why === "odendi") {
+            payForm = false;
+            box.classList.remove("hl");
+            box.innerHTML = '<p class="loc-title">Ödeme bildirimi</p><div class="ok">Bu siparişin ödemesi tamamlanmış görünüyor. Teşekkür ederiz!</div>';
+            return;
+          }
+          send.disabled = false; send.textContent = "Bildir";
+          field.classList.toggle("bad", why === "tutar");
+          msg.innerHTML = '<div class="err">' + (why === "tutar" ? "Tutar geçersiz görünüyor. Lütfen kontrol edin ya da boş bırakın."
+            : why === "yogun" ? "Çok fazla deneme yapıldı. Lütfen biraz sonra yeniden deneyin ya da bizi arayın."
+            : "Bildiriminiz kaydedilemedi. Lütfen bizi arayın.") + '</div>';
+        })
+        .catch(function () {
+          send.disabled = false; send.textContent = "Bildir";
+          msg.innerHTML = '<div class="err">Bağlantı hatası, tekrar deneyin.</div>';
+        });
+    };
+    // Kutuya kendiliğinden odaklanılmaz: klavye açılıp "Bildir"i örtmesin (tutar çoğu kez zaten doludur)
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   function starsHtml(n) {
